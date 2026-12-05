@@ -44,7 +44,9 @@ Describe 'Invoke-PipeToProcess' {
                     $reader = New-Object System.IO.StreamReader $StdoutStream
                     try { return $reader.ReadToEnd().Trim() } finally { $reader.Dispose() }
                 }
-            (Resolve-Path $result).Path | Should -Be (Resolve-Path $repo).Path
+            # Compare with git's own answer: on macOS, the temp folder is under a
+            # symlink (/var -> /private/var) that git resolves and PowerShell does not.
+            $result | Should -Be (git -C $repo rev-parse --show-toplevel)
         } finally {
             [Environment]::CurrentDirectory = $originalDotNetDirectory
             Pop-Location
