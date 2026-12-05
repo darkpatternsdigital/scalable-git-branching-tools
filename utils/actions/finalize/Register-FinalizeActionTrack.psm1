@@ -26,11 +26,13 @@ function Invoke-TrackFinalizeAction {
         if (-not $localBranch -AND $currentBranch -eq $branch) {
             # current branch matches tracked one, but doesn't currently track the remote
             $localBranch = $currentBranch
+            # `--set-upstream-to` is git's own option for the tracking branch (see
+            # GLOSSARY.md); it is not a dependency, so don't rename it.
             if ($dryRun) {
-                "git branch $localBranch --set-dependency-to `"refs/remotes/$($config.remote)/$branch`""
+                "git branch $localBranch --set-upstream-to `"refs/remotes/$($config.remote)/$branch`""
             } else {
-                Invoke-ProcessLogs "git branch $localBranch --set-dependency-to refs/remotes/$($config.remote)/$branch" {
-                    git branch $localBranch --set-dependency-to "refs/remotes/$($config.remote)/$branch"
+                Invoke-ProcessLogs "git branch $localBranch --set-upstream-to refs/remotes/$($config.remote)/$branch" {
+                    git branch $localBranch --set-upstream-to "refs/remotes/$($config.remote)/$branch"
                 }
             }
         }

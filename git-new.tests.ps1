@@ -96,7 +96,7 @@ Describe 'git-new' {
             Invoke-VerifyMock $mocks -Times 1
         }
 
-        It 'does not check out if the working directory is not clean' {
+        It 'does not create the branch if the working directory is not clean' {
             Initialize-DirtyWorkingDirectory
 
             Initialize-AssertValidBranchName 'feature/PS-100-some-work'
@@ -109,15 +109,18 @@ Describe 'git-new' {
                 Initialize-LocalActionMergeBranchesSuccess `
                     @('main') 'latest-main' `
                     -mergeMessageTemplate "Merge '{}' for creation of feature/PS-100-some-work"
-                Initialize-FinalizeActionSetBranches @{
-                    '$dependencies' = 'new-commit'
-                    'feature/PS-100-some-work' = 'latest-main'
-                }
             )
+            $setBranches = @(Initialize-FinalizeActionSetBranches @{
+                '$dependencies' = 'new-commit'
+                'feature/PS-100-some-work' = 'latest-main'
+            }) | Where-Object { $_.ModuleName -eq 'Register-FinalizeActionSetBranches' }
 
             { & $PSScriptRoot/git-new.ps1 feature/PS-100-some-work -m 'some work' } | Should -Throw 'ERR:  Git working directory is not clean.'
             $fw.assertDiagnosticOutput | Should -Contain 'ERR:  Git working directory is not clean.'
             Invoke-VerifyMock $mocks -Times 1
+            foreach ($m in $setBranches) {
+                Should -Invoke -ModuleName $m.ModuleName -CommandName $m.commandName -ParameterFilter $m.parameterFilter -Times 0 -Exactly
+            }
         }
     }
 
