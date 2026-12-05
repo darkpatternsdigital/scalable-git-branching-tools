@@ -16,6 +16,26 @@ $migrations = @(
             # indicator, and will need that to be added for migrations first.
         }
     }
+    @{
+        commit = "59880bc724c10717818512c1351f77c51582ca67";
+        script = {
+            # The service line moved from `main` to `line/v0`; `main` is
+            # frozen. Move installs that track `main` onto `line/v0`. This runs
+            # in the tools' directory, after `git tool-update` pulled `main`.
+            $currentBranch = git branch --show-current
+            if ($currentBranch -ne 'main') { return }
+            $remote = git config branch.main.remote
+            if (-not $remote) { return }
+
+            Write-Host "git-tools moved from 'main' to 'line/v0'; switching this install to track $remote/line/v0."
+            git fetch $remote line/v0
+            if ($Global:LASTEXITCODE -ne 0) { throw "Could not fetch line/v0 from $remote" }
+            git branch -m main line/v0
+            if ($Global:LASTEXITCODE -ne 0) { throw "Could not rename main to line/v0" }
+            git branch --set-upstream-to "$remote/line/v0" line/v0
+            if ($Global:LASTEXITCODE -ne 0) { throw "Could not track $remote/line/v0" }
+        }
+    }
 )
 
 function Invoke-Migration([Parameter(Mandatory)][String] $from) {
