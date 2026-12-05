@@ -32,6 +32,26 @@ Note: if you have an older version installed, such as .NET 7, you can [install a
         git clone https://github.com/DarkPatternsDigital/scalable-git-branching-tools.git ../scalable-git-branching-tools
         ../scalable-git-branching-tools/init.ps1
 
+### Choosing a version
+
+A plain clone tracks `line/v0`, the current service line, and
+[`git tool-update`](./docs/tool-update.md) pulls the latest changes from it.
+
+To pin a release instead, clone a release tag: a full version such as
+`v0.1.0`, or a floating tag such as `v0.1` (newest `v0.1.x`) or `v0` (newest
+`v0.x`):
+
+    git clone --branch v0.1.0 https://github.com/DarkPatternsDigital/scalable-git-branching-tools.git ../scalable-git-branching-tools
+
+A tag checkout is not on a branch, so `git tool-update` cannot update it in
+place. To move to another release, run `git fetch --tags --force` and
+`git checkout <tag>` in the tools folder, then run `init.ps1` again from each
+project. To go back to following the service line, run
+`git tool-update -sourceBranch line/v0`.
+
+Installs from before `line/v0` track the old `main` branch, which is frozen.
+The next `git tool-update` switches them to `line/v0` automatically.
+
 ## Commands
 
 [`git tool-update`](./docs/tool-update.md) - Attempts to update these tools
@@ -78,6 +98,12 @@ There are also docker integration tests that actually run the git commands; run:
 Note that, due to the use of `Import-Module`, PowerShell caches scripts in the local environment. This won't affect users when updating, since each git alias launches a new `pwsh` scope. However, for developers, you can use the following command to pick up changes in any `.psm1` files within this project:
 
     ./reset.ps1
+
+### Releases
+
+Changes merge into `line/v0` through pull requests; branch naming is in
+[BRANCHING.md](./BRANCHING.md). To release, push an annotated `vX.Y.Z` tag on
+`line/v0`; a workflow then moves the floating `vX.Y` and `vX` tags to it.
 
 ### Demo
 
