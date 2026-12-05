@@ -9,9 +9,11 @@ function Expand-StringArray {
         # Powershell unwraps the empty list to $nil unless we do this
         return ,@();
     }
-    return ,($strings | ForEach-Object { 
-        if ($null -eq $_) { return $null }
-        return $_.split(',') } | ForEach-Object { $_ }
+    # Git aliases pass a list as one string, such as 'a,b' or 'a, b'. Split it
+    # the way PowerShell array syntax would: trim spaces, ignore empty values.
+    return ,[string[]]@($strings | ForEach-Object {
+        if ($null -eq $_) { return }
+        $_.split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ }
     )
 }
 

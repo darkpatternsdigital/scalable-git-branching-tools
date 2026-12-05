@@ -6,6 +6,18 @@ Describe 'diagnostic-framework' {
         Register-ProcessLog
     }
 
+    Context 'when a new command starts' {
+        It 'starts a new process log, so earlier commands in the session are not reported' {
+            Import-Module -Scope Local "$PSScriptRoot/processlog-framework.psm1"
+            Invoke-ProcessLogs 'from an earlier command' { 'output' } -quiet | Out-Null
+            Get-ProcessLogs | Should -Not -BeNullOrEmpty
+
+            New-Diagnostics | Out-Null
+
+            Get-ProcessLogs | Should -BeNullOrEmpty
+        }
+    }
+
     Context 'when diagnostics are passed' {
         It 'records diagnostics' {
             $diag = New-Diagnostics

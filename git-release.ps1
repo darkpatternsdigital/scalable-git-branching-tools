@@ -12,9 +12,12 @@ Param(
     [switch] $dryRun
 )
 
+Import-Module -Scope Local "$PSScriptRoot/utils/input.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/actions.psm1"
+
+[string[]] $preserve = Expand-StringArray $preserve
 
 $diagnostics = New-Diagnostics
 $config = Get-Configuration

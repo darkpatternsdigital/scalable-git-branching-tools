@@ -6,10 +6,14 @@ function Invoke-MockGit([string] $gitCli, [object] $MockWith) {
 	return Invoke-MockGitModule -ModuleName 'Select-AllDependencyBranches' @PSBoundParameters
 }
 
-function Initialize-AllDependencyBranches([PSObject] $dependencyConfiguration) {
+function Initialize-AllDependencyBranches(
+	[PSObject] $dependencyConfiguration,
+	[string] $workDir = [System.IO.Path]::GetRandomFileName(),
+	[string] $dependencyCommit = [System.IO.Path]::GetRandomFileName()
+) {
 	$dependency = Get-DependencyBranch
-	$workDir = [System.IO.Path]::GetRandomFileName()
 	Invoke-MockGit "rev-parse --show-toplevel" -MockWith $workDir
+	Invoke-MockGit "rev-parse --verify -q $dependency^{commit}" -MockWith $dependencyCommit
 
 	$treeEntries = $dependencyConfiguration.Keys | ForEach-Object { "100644 blob $_-blob`t$_" } | Sort-Object
 	Invoke-MockGit "ls-tree -r $dependency" -MockWith $treeEntries

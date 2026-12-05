@@ -189,7 +189,12 @@ Describe 'git-release' {
             $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
         }
 
-        It 'can preserve some branches' {
+        It 'can preserve some branches (<name>)' -ForEach @(
+            @{ name = 'PowerShell array'; preserve = @('integrate/FOO-125_XYZ-1', 'feature/FOO-124_FOO-125') }
+            # git aliases pass the list as a single string
+            @{ name = 'comma-delimited string'; preserve = 'integrate/FOO-125_XYZ-1,feature/FOO-124_FOO-125' }
+            @{ name = 'comma-delimited string with spaces'; preserve = 'integrate/FOO-125_XYZ-1, feature/FOO-124_FOO-125' }
+        ) {
             Initialize-AllDependencyBranches @{
                 'feature/FOO-123' = @('main')
                 'feature/XYZ-1-services' = @('main')
@@ -227,7 +232,7 @@ Describe 'git-release' {
                 'feature/XYZ-1-services' = $null
             }
 
-            & $PSScriptRoot/git-release.ps1 rc/2022-07-14 main -preserve integrate/FOO-125_XYZ-1,feature/FOO-124_FOO-125
+            & $PSScriptRoot/git-release.ps1 rc/2022-07-14 main -preserve $preserve
             $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
         }
 
