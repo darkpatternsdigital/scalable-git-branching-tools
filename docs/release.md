@@ -25,7 +25,8 @@ branch.
 
 ### `-preserve <string[]>` (Optional)
 
-A comma delimited list of branches to preserve in addition to those dependency
+A comma-delimited list of branches to keep, in addition to the target and its
+dependencies, even if the released branch depends on them.
 
 ### `-cleanupOnly` (Optional)
 
