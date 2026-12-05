@@ -23,7 +23,7 @@ Describe 'git-pull-deps' {
             Invoke-VerifyMock $mocks -Times 1
         }
 
-        It 'fails if the working directory is not clean' {
+        It 'fails before changing any branches if the working directory is not clean' {
             $mocks = @(
                 Initialize-AssertValidBranchName 'feature/FOO-123'
                 Initialize-CurrentBranch 'feature/FOO-123'
@@ -33,15 +33,19 @@ Describe 'git-pull-deps' {
                     -dependencyBranches @('infra/add-services') -resultCommitish 'result-commitish' `
                     -source 'feature/FOO-123' `
                     -mergeMessageTemplate "Merge '{}' to feature/FOO-123"
-                Initialize-FinalizeActionSetBranches @{
-                    'feature/FOO-123' = 'result-commitish'
-                } -currentBranchDirty
-                Initialize-FinalizeActionTrackSuccess @('feature/FOO-123') -currentBranchDirty
             )
+            # The finalize actions no longer run; this provides the dirty working directory.
+            Initialize-FinalizeActionTrackSuccess @('feature/FOO-123') -currentBranchDirty | Out-Null
+            $setBranches = @(Initialize-FinalizeActionSetBranches @{
+                'feature/FOO-123' = 'result-commitish'
+            } -currentBranchDirty) | Where-Object { $_.ModuleName -eq 'Register-FinalizeActionSetBranches' }
 
             { & $PSScriptRoot/git-pull-deps.ps1 } | Should -Throw
             $fw.assertDiagnosticOutput | Should -Be @('ERR:  Git working directory is not clean.')
             Invoke-VerifyMock $mocks -Times 1
+            foreach ($m in $setBranches) {
+                Should -Invoke -ModuleName $m.ModuleName -CommandName $m.commandName -ParameterFilter $m.parameterFilter -Times 0 -Exactly
+            }
         }
 
         It 'merges all dependency branches for the current branch' {

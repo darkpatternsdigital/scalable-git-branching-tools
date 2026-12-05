@@ -52,6 +52,8 @@ function Invoke-Script(
             }
 
             $allFinalizeScripts = $allFinalize.result
+            Assert-FinalizeActionsCanRun $allFinalizeScripts -diagnostics $diagnostics
+            Assert-Diagnostics $diagnostics
             if ($dryRun) {
                 Write-Host -ForegroundColor Yellow "Executing dry run; would run the following commands:"
             }

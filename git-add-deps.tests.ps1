@@ -204,6 +204,33 @@ Describe 'git-add-deps' {
             Invoke-VerifyMock $mocks -Times 1
         }
 
+        It 'stops before pushing if the current branch would be updated and the working directory is dirty' {
+            Initialize-LocalActionAssertExistence -branches @('rc/2022-07-14', 'feature/FOO-76') -shouldExist $true
+            Initialize-CurrentBranch 'rc/2022-07-14'
+            Initialize-AssertValidBranchName 'rc/2022-07-14'
+            Initialize-LocalActionAssertPushedSuccess 'rc/2022-07-14'
+            Initialize-DependencyBranches @{ 'rc/2022-07-14' = @("feature/FOO-123","feature/XYZ-1-services") }
+            Initialize-LocalActionSimplifyDependencyBranchesSuccess `
+                -from @("feature/FOO-76", "feature/FOO-123", "feature/XYZ-1-services") `
+                -to @("feature/FOO-76", "feature/FOO-123", "feature/XYZ-1-services")
+            Initialize-LocalActionSetDependency @{
+                'rc/2022-07-14' = @("feature/FOO-76", "feature/FOO-123", "feature/XYZ-1-services")
+            } -commitish 'new-commit'
+            Initialize-LocalActionMergeBranchesSuccess `
+                -dependencyBranches @('feature/FOO-76') -resultCommitish 'result-commitish' `
+                -source 'rc/2022-07-14' `
+                -mergeMessageTemplate "Merge '{}' to rc/2022-07-14"
+            $push = @(Initialize-FinalizeActionSetBranches @{
+                '$dependencies' = 'new-commit'
+                'rc/2022-07-14' = 'result-commitish'
+            })[-1]
+            Initialize-FinalizeActionTrackSuccess @('rc/2022-07-14') -currentBranchDirty
+
+            { & ./git-add-deps.ps1 @('feature/FOO-76') -m "" } | Should -Throw
+            $fw.assertDiagnosticOutput | Should -Contain 'ERR:  Git working directory is not clean.'
+            Should -Invoke -ModuleName $push.ModuleName -CommandName $push.commandName -ParameterFilter $push.parameterFilter -Times 0 -Exactly
+        }
+
         It 'works if there are no dependency branches' {
             $mocks = @(
                 Initialize-LocalActionAssertExistence -branches @('rc/2022-07-14', 'feature/FOO-76') -shouldExist $true
