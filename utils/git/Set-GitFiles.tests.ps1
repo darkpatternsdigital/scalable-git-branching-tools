@@ -30,6 +30,20 @@ Describe 'Set-GitFiles' {
             Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'rev-parse --verify origin/target^{tree} -q' } { $global:LASTEXITCODE = 128 }
         }
 
+        It 'creates an empty commit without errors when there are no files' {
+            Mock -CommandName Invoke-WriteTree -ModuleName 'Set-GitFiles' -ParameterFilter {
+                $treeEntries.Count -eq 0
+            } { return 'empty-TREE' }
+            Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'commit-tree empty-TREE -m Test' } {
+                $global:LASTEXITCODE = 0
+                'new-commit-hash'
+            }
+
+            $result = Set-GitFiles @{} -m 'Test' -branchName 'origin/target' -ErrorVariable setErrors
+            $setErrors | Should -BeNullOrEmpty
+            $result | Should -Be 'new-commit-hash'
+        }
+
         It 'adds a single file at the root' {
             Initialize-WriteBlob ([Text.Encoding]::UTF8.GetBytes('something')) 'some-hash'
             Mock -CommandName Invoke-WriteTree -ModuleName 'Set-GitFiles' -ParameterFilter {

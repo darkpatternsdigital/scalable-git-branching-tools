@@ -58,8 +58,11 @@ $targetDependency = Invoke-LocalAction @commonParams @{
 }
 Assert-Diagnostics $diagnostics
 
-[string[]]$keep = @($target) + $targetDependency + $preserve
-[string[]]$toRemove = (@($source) + $sourceDependency) | Where-Object { $_ -notin $keep }
+# get-dependency returns $null for a branch with no tracked dependencies, and
+# `@(x) + $null` appends a $null entry that the [string[]] cast turns into ''.
+# Drop empty entries so an untracked source does not add a branch named ''.
+[string[]]$keep = (@($target) + $targetDependency + $preserve) | Where-Object { $_ }
+[string[]]$toRemove = (@($source) + $sourceDependency) | Where-Object { $_ -AND $_ -notin $keep }
 [string[]]$alreadyDeleted = $toRemove | Where-Object { Test-BranchDeleted $_ }
 
 # Assert all branches removed are up-to-date, unless $force is set

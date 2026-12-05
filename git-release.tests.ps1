@@ -256,6 +256,41 @@ Describe 'git-release' {
             $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
         }
 
+        It 'releases a branch that has no tracked dependencies' {
+            $initialCommits['feature/untracked'] = 'feature/untracked-commitish'
+            Initialize-AllDependencyBranches @{
+                'feature/FOO-123' = @('main')
+                'main' = @()
+            } -initialCommits $initialCommits
+            Initialize-LocalActionAssertUpdated 'feature/untracked' 'main' -initialCommits $initialCommits
+            Initialize-LocalActionSetDependency @{} -commitMessage 'Release feature/untracked to main' -commitish 'new-commit'
+            Initialize-FinalizeActionSetBranches @{
+                '$dependencies' = 'new-commit'
+                'main' = $initialCommits['feature/untracked']
+                'feature/untracked' = $null
+            }
+
+            & $PSScriptRoot/git-release.ps1 feature/untracked main
+            $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
+        }
+
+        It 'cleans up a branch that has no tracked dependencies' {
+            $initialCommits['feature/untracked'] = 'feature/untracked-commitish'
+            Initialize-AllDependencyBranches @{
+                'feature/FOO-123' = @('main')
+                'main' = @()
+            } -initialCommits $initialCommits
+            Initialize-LocalActionAssertUpdated 'main' 'feature/untracked' -initialCommits $initialCommits
+            Initialize-LocalActionSetDependency @{} -commitMessage 'Release feature/untracked to main' -commitish 'new-commit'
+            Initialize-FinalizeActionSetBranches @{
+                '$dependencies' = 'new-commit'
+                'feature/untracked' = $null
+            }
+
+            & $PSScriptRoot/git-release.ps1 feature/untracked main -cleanupOnly
+            $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
+        }
+
         It 'aborts if not a fast-forward' {
             Initialize-LocalActionAssertUpdated -withChanges 'rc/2022-07-14' 'main'
 

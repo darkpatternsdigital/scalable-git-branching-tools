@@ -25,6 +25,33 @@ Describe 'Invoke-PipeToProcess' {
         $result | Should -BeLike 'git version *'
     }
 
+    It 'runs in the PowerShell location, not the .NET current directory' {
+        $repo = Join-Path ([IO.Path]::GetTempPath()) "pipe-to-process-$(Get-Random)"
+        git init -q $repo
+        $originalDotNetDirectory = [Environment]::CurrentDirectory
+        Push-Location $repo
+        try {
+            # Callers such as GitHub Actions scripts often Push-Location without
+            # changing [Environment]::CurrentDirectory.
+            [Environment]::CurrentDirectory = [IO.Path]::GetTempPath()
+            $result = Invoke-PipeToProcess `
+                -ProcessStartInfo $(New-Object -TypeName System.Diagnostics.ProcessStartInfo -Property @{
+                    FileName = 'git'
+                    Arguments = 'rev-parse --show-toplevel'
+                }) `
+                -Action {
+                    param([System.IO.Stream] $StdoutStream)
+                    $reader = New-Object System.IO.StreamReader $StdoutStream
+                    try { return $reader.ReadToEnd().Trim() } finally { $reader.Dispose() }
+                }
+            (Resolve-Path $result).Path | Should -Be (Resolve-Path $repo).Path
+        } finally {
+            [Environment]::CurrentDirectory = $originalDotNetDirectory
+            Pop-Location
+            Remove-Item -Recurse -Force $repo -ErrorAction SilentlyContinue
+        }
+    }
+
     It 'can pass data to git stdin' {
         $result = Invoke-PipeToProcess `
             -ProcessStartInfo $(New-Object -TypeName System.Diagnostics.ProcessStartInfo -Property @{
