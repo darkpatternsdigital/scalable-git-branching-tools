@@ -22,13 +22,20 @@ function Select-AllDependencyBranches([switch]$refresh, [Parameter()][AllowNull(
 	$workDir = Invoke-ProcessLogs "git rev-parse --show-toplevel" {
 		git rev-parse --show-toplevel
 	} -allowSuccessOutput
-	if ($allDependencies[$workDir] -AND -not $refresh) {
-		return $overrideDependencies ? (Select-Override -first $allDependencies[$workDir] -second (ConvertTo-Hashtable $overrideDependencies)) : $allDependencies[$workDir]
+	$dependencyBranch = Get-DependencyBranch
+	# Modules stay loaded across commands in one PowerShell session, so key the
+	# cache on the dependency branch's commit as well as the repository; a later
+	# command sees the dependencies that an earlier command pushed.
+	$dependencyCommit = Invoke-ProcessLogs "git rev-parse --verify $dependencyBranch" {
+		git rev-parse --verify -q "$dependencyBranch^{commit}"
+	} -allowSuccessOutput
+	$cached = $allDependencies[$workDir]
+	if ($cached -AND $cached.commit -eq $dependencyCommit -AND -not $refresh) {
+		return $overrideDependencies ? (Select-Override -first $cached.nodes -second (ConvertTo-Hashtable $overrideDependencies)) : $cached.nodes
 	}
 
-	$nodes = $allDependencies[$workDir] = @{}
-
-	$dependencyBranch = Get-DependencyBranch
+	$nodes = @{}
+	$allDependencies[$workDir] = @{ commit = $dependencyCommit; nodes = $nodes }
 
 	# --format would be nice to use, but it was introduced in git version 2.36, which isn't the default installed yet.
 	# Rather than adding a version check, I figured parsing it would be fine.

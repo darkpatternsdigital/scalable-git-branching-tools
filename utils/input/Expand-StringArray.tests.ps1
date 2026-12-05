@@ -38,6 +38,16 @@ Describe 'Expand-StringArray' {
         $result | Should -BeExactly @('one','two','three')
     }
 
+    It 'trims spaces around comma-delimited values, as PowerShell array syntax does' {
+        $result = Expand-StringArray 'one, two ,three'
+        $result | Should -BeExactly @('one','two','three')
+    }
+
+    It 'ignores empty values from extra or trailing commas' {
+        $result = Expand-StringArray @('one,,two,', ' ')
+        $result | Should -BeExactly @('one','two')
+    }
+
     It 'allows null' {
         $result = Expand-StringArray $nil
         Should -ActualValue $result.GetType().FullName -Match '.*\[]'

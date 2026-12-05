@@ -189,7 +189,12 @@ Describe 'git-release' {
             $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
         }
 
-        It 'can preserve some branches' {
+        It 'can preserve some branches (<name>)' -ForEach @(
+            @{ name = 'PowerShell array'; preserve = @('integrate/FOO-125_XYZ-1', 'feature/FOO-124_FOO-125') }
+            # git aliases pass the list as a single string
+            @{ name = 'comma-delimited string'; preserve = 'integrate/FOO-125_XYZ-1,feature/FOO-124_FOO-125' }
+            @{ name = 'comma-delimited string with spaces'; preserve = 'integrate/FOO-125_XYZ-1, feature/FOO-124_FOO-125' }
+        ) {
             Initialize-AllDependencyBranches @{
                 'feature/FOO-123' = @('main')
                 'feature/XYZ-1-services' = @('main')
@@ -227,7 +232,7 @@ Describe 'git-release' {
                 'feature/XYZ-1-services' = $null
             }
 
-            & $PSScriptRoot/git-release.ps1 rc/2022-07-14 main -preserve integrate/FOO-125_XYZ-1,feature/FOO-124_FOO-125
+            & $PSScriptRoot/git-release.ps1 rc/2022-07-14 main -preserve $preserve
             $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
         }
 
@@ -253,6 +258,41 @@ Describe 'git-release' {
             }
 
             & $PSScriptRoot/git-release.ps1 feature/FOO-123 main
+            $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
+        }
+
+        It 'releases a branch that has no tracked dependencies' {
+            $initialCommits['feature/untracked'] = 'feature/untracked-commitish'
+            Initialize-AllDependencyBranches @{
+                'feature/FOO-123' = @('main')
+                'main' = @()
+            } -initialCommits $initialCommits
+            Initialize-LocalActionAssertUpdated 'feature/untracked' 'main' -initialCommits $initialCommits
+            Initialize-LocalActionSetDependency @{} -commitMessage 'Release feature/untracked to main' -commitish 'new-commit'
+            Initialize-FinalizeActionSetBranches @{
+                '$dependencies' = 'new-commit'
+                'main' = $initialCommits['feature/untracked']
+                'feature/untracked' = $null
+            }
+
+            & $PSScriptRoot/git-release.ps1 feature/untracked main
+            $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
+        }
+
+        It 'cleans up a branch that has no tracked dependencies' {
+            $initialCommits['feature/untracked'] = 'feature/untracked-commitish'
+            Initialize-AllDependencyBranches @{
+                'feature/FOO-123' = @('main')
+                'main' = @()
+            } -initialCommits $initialCommits
+            Initialize-LocalActionAssertUpdated 'main' 'feature/untracked' -initialCommits $initialCommits
+            Initialize-LocalActionSetDependency @{} -commitMessage 'Release feature/untracked to main' -commitish 'new-commit'
+            Initialize-FinalizeActionSetBranches @{
+                '$dependencies' = 'new-commit'
+                'feature/untracked' = $null
+            }
+
+            & $PSScriptRoot/git-release.ps1 feature/untracked main -cleanupOnly
             $fw.assertDiagnosticOutput | Should -BeNullOrEmpty
         }
 

@@ -4,6 +4,10 @@ function New-Diagnostics {
     [OutputType([System.Collections.ArrayList])]
     Param ()
 
+    # Each command creates its diagnostics once, at the start. Modules stay
+    # loaded across commands in one PowerShell session, so also start a new
+    # process log; otherwise errors report logs from earlier commands.
+    Clear-ProcessLogs
     return New-Object -TypeName 'System.Collections.ArrayList'
 }
 

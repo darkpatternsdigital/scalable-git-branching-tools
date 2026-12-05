@@ -46,6 +46,27 @@ Describe 'Select-AllDependencyBranches' {
         }
     }
 
+    Describe 'across runs in the same session' {
+        BeforeEach {
+            Initialize-ToolConfiguration
+        }
+
+        It 'reloads when the dependency branch moves to a new commit' {
+            # A previous command in the same PowerShell session loaded the
+            # dependencies; a later command pushed a new $dependencies commit.
+            Initialize-AllDependencyBranches @{
+                'feature/a' = @('main')
+            } -workDir 'same-repo' -dependencyCommit 'commit-1'
+            (Select-AllDependencyBranches)['feature/b'] | Should -Be $null
+
+            Initialize-AllDependencyBranches @{
+                'feature/a' = @('main')
+                'feature/b' = @('feature/a')
+            } -workDir 'same-repo' -dependencyCommit 'commit-2'
+            (Select-AllDependencyBranches)['feature/b'] | Should -Be @('feature/a')
+        }
+    }
+
     Describe 'complex structures' {
         BeforeEach {
             Initialize-ToolConfiguration

@@ -48,6 +48,8 @@ function Set-GitFiles(
 
 function ConvertTo-Alterations([Parameter(Position=1, Mandatory)][PSObject]$files) {
     $grouped = $files.Keys | Group-Object -Property { $_ -match '/' ? $_.Split('/')[0] : $_ } -AsHashTable
+    # Group-Object returns $null for no input; there is nothing to alter.
+    if ($null -eq $grouped) { return @{} }
     $result = $grouped.Keys | ConvertTo-HashMap -getValue {
         if ($null -ne $files[$_]) { return $files[$_] }
         $grouped[$_] | ConvertTo-HashMap `
