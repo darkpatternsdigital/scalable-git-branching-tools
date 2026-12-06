@@ -79,20 +79,26 @@ function Remove-IntegrationRepo($repo) {
 # Runs a git alias installed by init.ps1, such as `new` or `add-deps`.
 function Invoke-GitAlias(
     [Parameter(Mandatory, Position = 0)] $repo,
-    [Parameter(ValueFromRemainingArguments)][string[]] $Arguments
+    [Parameter(ValueFromRemainingArguments)][string[]] $arguments
 ) {
-    $output = & git -C $repo.Path @Arguments 2>&1 | ForEach-Object { "$_" }
-    return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
+    return Invoke-CommandResult { & git -C $repo.Path @arguments }
 }
 
-# Runs one of the tools' scripts directly in a new pwsh process, the way
-# automation does. -Script is the file name, such as `git-new.ps1`.
+# Runs one of the tools' scripts directly in a new process of the running
+# PowerShell, the way automation does. -script is the file name, such as
+# `git-new.ps1`.
 function Invoke-ToolScript(
     [Parameter(Mandatory, Position = 0)] $repo,
-    [Parameter(Mandatory)][string] $Script,
-    [Parameter(ValueFromRemainingArguments)][string[]] $Arguments
+    [Parameter(Mandatory)][string] $script,
+    [Parameter(ValueFromRemainingArguments)][string[]] $arguments
 ) {
-    $output = & pwsh -NoProfile -WorkingDirectory $repo.Path -File (Join-Path $toolsPath $Script) @Arguments 2>&1 | ForEach-Object { "$_" }
+    $pwsh = (Get-Process -Id $PID).Path
+    return Invoke-CommandResult { & $pwsh -NoProfile -WorkingDirectory $repo.Path -File (Join-Path $toolsPath $script) @arguments }
+}
+
+# Runs a native command and returns its exit code and combined output lines.
+function Invoke-CommandResult([scriptblock] $command) {
+    $output = & $command 2>&1 | ForEach-Object { "$_" }
     return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
 }
 
