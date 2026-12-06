@@ -36,30 +36,44 @@ function New-IntegrationRepo {
     }
     New-Item -ItemType File $environment.GIT_CONFIG_GLOBAL | Out-Null
 
-    $remote = Join-Path $root 'remote.git'
-    $path = Join-Path $root 'repo'
-    Invoke-QuietGit init -q --bare -b main $remote
-    Invoke-QuietGit init -q -b main $path
-    Invoke-QuietGit -C $path commit -q --allow-empty -m 'Initial commit'
-    Invoke-QuietGit -C $path remote add origin $remote
-    Invoke-QuietGit -C $path push -q -u origin main
-
     $repo = [pscustomobject]@{
         Root = $root
-        Remote = $remote
-        Path = $path
+        Remote = (Join-Path $root 'remote.git')
+        Path = (Join-Path $root 'repo')
         SavedEnvironment = $savedEnvironment
     }
-    $init = Invoke-ToolScript $repo -Script 'init.ps1'
-    if ($init.ExitCode -ne 0) { throw "init.ps1 failed: $($init.Output)" }
+    try {
+        Invoke-QuietGit init -q --bare -b main $repo.Remote
+        Invoke-QuietGit init -q -b main $repo.Path
+        Invoke-QuietGit -C $repo.Path commit -q --allow-empty -m 'Initial commit'
+        Invoke-QuietGit -C $repo.Path remote add origin $repo.Remote
+        Invoke-QuietGit -C $repo.Path push -q -u origin main
+
+        $init = Invoke-ToolScript $repo -script 'init.ps1'
+        if ($init.ExitCode -ne 0) { throw "init.ps1 failed: $($init.Output)" }
+    } catch {
+        # Setup failed, so the caller never gets $repo to clean up.
+        Remove-IntegrationRepo $repo
+        throw
+    }
     return $repo
 }
 
-function Remove-IntegrationRepo([Parameter(Mandatory)] $repo) {
+# Restores the environment and deletes the repository. Safe to call with $null,
+# such as from AfterEach when New-IntegrationRepo threw.
+function Remove-IntegrationRepo($repo) {
+    if ($null -eq $repo) { return }
     foreach ($key in $repo.SavedEnvironment.Keys) {
-        [Environment]::SetEnvironmentVariable($key, $repo.SavedEnvironment[$key])
+        # PowerShell passes $null to a string parameter as '', which would leave
+        # the variable set but empty; NullString deletes it.
+        $value = $repo.SavedEnvironment[$key] ?? [NullString]::Value
+        [Environment]::SetEnvironmentVariable($key, $value)
     }
-    Remove-Item -Recurse -Force $repo.Root -ErrorAction SilentlyContinue
+    try {
+        Remove-Item -Recurse -Force $repo.Root -ErrorAction Stop
+    } catch {
+        Write-Warning "Could not delete integration test repository $($repo.Root): $_"
+    }
 }
 
 # Runs a git alias installed by init.ps1, such as `new` or `add-deps`.
