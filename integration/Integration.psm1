@@ -108,11 +108,12 @@ function Get-RemoteBranches([Parameter(Mandatory)] $repo) {
 
 # Reads the dependency graph from the remote's `$dependencies` branch, as a
 # hashtable of branch name to its dependencies.
-function Get-RemoteDependencies([Parameter(Mandatory)] $repo, [string] $dependencyBranch = '$dependencies') {
+function Get-RemoteDependencies([Parameter(Mandatory)] $repo) {
     $result = @{}
-    $entries = git -C $repo.Remote ls-tree -r $dependencyBranch 2>$null
+    # -z: NUL-separated entries with unquoted paths, so any branch name parses.
+    $entries = (git -C $repo.Remote ls-tree -r -z '$dependencies' 2>$null) -join "`n" -split "`0" | Where-Object { $_ }
     foreach ($entry in $entries) {
-        $record, $name = $entry.Split("`t")
+        $record, $name = $entry.Split("`t", 2)
         $hash = $record.Split(' ')[2]
         $result[$name] = [string[]](git -C $repo.Remote cat-file -p $hash | Where-Object { $_ })
     }
