@@ -2,33 +2,24 @@
 
 _Status: proposed_
 
-When a command fails, the tools print every git call's output to the console,
-then a one-line error with no cause and no fix. When a command succeeds, that
-output is discarded and nothing says what changed. Exit codes, arguments and
-working directories are never recorded, and some git calls bypass the log
-entirely. This makes obscure git failures hard to debug, and leaves engineers
-without next steps when they must act by hand, such as resolving a conflict.
-
-This ADR sets how the tools record what they do, how they report problems, and
-what automation can read back. It builds on the local and finalize actions of
-[ADR 02](./02-code-organization.md).
+The tools record every git call they make, so any failure can be debugged
+after the fact. They report each problem with its cause and what to do next,
+and they return a result object that automation can read. This builds on the
+local and finalize actions of [ADR 02](./02-code-organization.md).
 
 ## Every git call goes through the process log
 
-Every git call runs inside an `Invoke-ProcessLogs` script block. That includes
-calls in `Configuration`, `Set-GitFiles`, `git-tool-config` and the migrations,
-which call git directly today, and the git processes that `Invoke-WriteBlob` and
-`Invoke-WriteTree` start through `Invoke-PipeToProcess`. A test parses the
-non-test code and fails if it finds a `git` command outside an
-`Invoke-ProcessLogs` block.
+Every git call runs inside an `Invoke-ProcessLogs` script block, including git
+processes started through `Invoke-PipeToProcess`. A test parses the non-test
+code and fails if it finds a `git` command outside an `Invoke-ProcessLogs`
+block.
 
 For each call, the process log records the description (the git command line),
 the working directory, the exit code, stdout, stderr and the duration.
 
-Call sites keep calling `git` inside the script block, rather than passing
-arguments to a new `Invoke-Git` function. This keeps every existing mock, which
-replaces `git` within the calling module, working unchanged. Real-git coverage
-comes from the integration tests (#14).
+Call sites call `git` inside the script block, rather than passing arguments to
+a wrapper function, so unit tests can replace `git` within the calling module.
+Integration tests cover real git.
 
 ## Each command writes a log file
 
@@ -58,18 +49,14 @@ Each command writes its process log to a file:
 
 ## Console output
 
-- **Success:** the command's normal output, unchanged. Summaries of what changed
-  come later (#18).
+- **Success:** the command's normal output.
 - **Failure:** warnings and errors, each error with its next steps, then
-  `Full log: <path>`. The process log is no longer printed to the console.
+  `Full log: <path>`. The process log stays in the file, not the console.
 - **`-Verbose`:** each git call is written with `Write-Verbose` as it finishes:
-  the command line, exit code and output. The root scripts gain
+  the command line, exit code and output. The root scripts use
   `[CmdletBinding()]`, so `-Verbose` is PowerShell's own common parameter rather
-  than a custom switch.
-
-`[CmdletBinding()]` makes PowerShell reject parameters a script does not
-declare. Today, scripts silently ignore them, so a mistyped parameter name may
-now fail where it was ignored before.
+  than a custom switch. As a result, scripts reject parameters they don't
+  declare.
 
 ## Diagnostics are records with next steps
 
@@ -80,7 +67,7 @@ A diagnostic is a record:
 - `level` is `error` or `warning`.
 - `code` is a stable kebab-case identifier, such as `branch-not-pushed` or
   `dirty-working-tree`. Codes are part of the `-PassThru` result, so a published
-  code is not renamed or reused.
+  code is never renamed or reused.
 - `message` is one sentence for people.
 - `details` holds the values the message refers to, such as branch names, the
   remote or conflicting files.
@@ -88,9 +75,8 @@ A diagnostic is a record:
 
 The message and next steps for each code are kept in one catalogue module and
 filled in from `details`, so the wording stays consistent and tests can check
-codes instead of strings. `Add-ErrorDiagnostic` and `Add-WarningDiagnostic`
-keep working for messages not yet in the catalogue. Unexpected exceptions become
-an `unexpected-error` diagnostic.
+codes instead of strings. Unexpected exceptions become an `unexpected-error`
+diagnostic.
 
 **Checks are reported together.** Local actions that only check state
 (`assert-*` and `validate-*`, and the clean working tree check before finalize
@@ -107,22 +93,23 @@ to the pipeline:
 
 The object is written even on failure, before the command exits with code 1.
 With `-PassThru`, the command's usual text goes to the console only, so the
-result object is the only pipeline output. Without `-PassThru`, output and exit
-codes are unchanged, because automation already parses them. Automation that
-needs JSON pipes the object to `ConvertTo-Json`.
+result object is the only pipeline output. Without `-PassThru`, the text output
+and exit codes are their own interface, which automation parses; `-PassThru`
+sits alongside it rather than replacing it. Automation that needs JSON pipes the
+object to `ConvertTo-Json`.
 
-The result object's shape is a public interface: fields are added, such as
-`changes` (#18) and `conflicts` (#17), but never removed or renamed.
+The result object's shape is a public interface: fields are added over time but
+never removed or renamed.
 
 ## Considered options
 
 - **Logs in the system temp folder.** Rejected: hard to find for a given
   repository, mixed across repositories, and cleaned up at unpredictable times.
   The temp folder is only the fallback outside a repository.
-- **A new `Invoke-Git` function that takes arguments.** It would make the
-  logging seam explicit, but it would change every call site and every mock in
-  the unit tests. The script-block approach plus a test that finds direct calls
-  gets the same coverage.
+- **A wrapper function, such as `Invoke-Git`, that takes git's arguments.** It
+  would make the logging seam explicit, but every unit test would have to mock
+  the wrapper instead of `git`. Script blocks plus a test that finds direct calls
+  give the same coverage.
 - **A `-json` switch.** Rejected: `-PassThru` returns objects that PowerShell
   callers use directly, and `ConvertTo-Json` covers callers that need JSON.
 - **A custom `-verbose` switch.** Rejected in favour of `[CmdletBinding()]` and
