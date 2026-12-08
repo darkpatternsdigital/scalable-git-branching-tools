@@ -24,6 +24,16 @@ This is a single-context repo:
 
 New ADRs go in `adr/` and follow the existing naming: a two-digit sequence number and a kebab-case title, e.g. `03-short-title.md`.
 
+## Writing ADRs
+
+An ADR states only the goal, the decision and the alternatives considered. Write the decision as standing rules, so the ADR stays accurate once the codebase fully adopts it. Leave out:
+
+- how the code works today, or what the decision changes ("X calls git directly today", "output is unchanged");
+- transitional notes ("keeps working until converted");
+- issue and pull request references.
+
+Put migration details in the issues and pull requests that carry out the decision.
+
 ## Use the glossary's vocabulary
 
 When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
