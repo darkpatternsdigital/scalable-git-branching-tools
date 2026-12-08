@@ -74,6 +74,8 @@ To release, push an annotated `vX.Y.Z` tag on the line. `.github/workflows/updat
 
 When you open a pull request, add the `needs-owner-review` label (`gh pr create --label needs-owner-review`, or `gh pr edit <number> --add-label needs-owner-review`). The repo owner removes it after review. This label is for PRs only; it is not a triage role.
 
+Target the branch's dependency, so the diff shows only its own commits. If the branch depends on another unmerged branch (`git show-deps`), use that branch as `--base`, not the service line. With more than one unmerged dependency, ask which to target. Merge the dependency's PR first: merging a stacked PR first would merge it into its dependency. When the dependency merges, release-cleanup deletes it and re-points its dependants to the service line; GitHub retargets their PRs, and `git pull-deps` on each dependant makes the PR diff current again.
+
 ## User docs
 
 Each command has a hand-written page in `docs/<name>.md`, linked from `README.md`. When you add or change parameters or aliases, update both the `.ps1` comment-based help and `docs/<name>.md`.
