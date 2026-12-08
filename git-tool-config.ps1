@@ -8,15 +8,16 @@ Param(
 	[Switch] $disableAtomicPush
 )
 
+Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
 
 $oldConfig = Get-Configuration
 
 if ($remote -ne '') {
-    if ((git remote) -notcontains $remote) {
+    if ((Invoke-ProcessLogs "git remote" { git remote } -allowSuccessOutput) -notcontains $remote) {
         throw "$remote not a valid remote for the repo."
     } else {
-        git config scaled-git.remote $remote
+        Invoke-ProcessLogs "git config scaled-git.remote $remote" { git config scaled-git.remote $remote }
     }
     Write-Host "Set remote: $remote"
 } else {
@@ -25,7 +26,7 @@ if ($remote -ne '') {
 }
 
 if ($dependencyBranch -ne '') {
-    git config scaled-git.dependencyBranch $dependencyBranch
+    Invoke-ProcessLogs "git config scaled-git.dependencyBranch $dependencyBranch" { git config scaled-git.dependencyBranch $dependencyBranch }
     Write-Host "Set dependency tracking branch: $dependencyBranch"
 } else {
     Write-Host "Using previous dependency tracking branch: $($oldConfig.dependencyBranch)"
@@ -33,22 +34,24 @@ if ($dependencyBranch -ne '') {
 
 if ($defaultServiceLine -ne '') {
     $expected = $remote -eq $nil ? $defaultServiceLine : "$remote/$defaultServiceLine"
-    $branches = $remote -eq $nil ? (git branch --format '%(refname:short)') : (git branch -r --format '%(refname:short)')
+    $branches = $remote -eq $nil `
+        ? (Invoke-ProcessLogs "git branch" { git branch --format '%(refname:short)' } -allowSuccessOutput) `
+        : (Invoke-ProcessLogs "git branch -r" { git branch -r --format '%(refname:short)' } -allowSuccessOutput)
     if ($branches -notcontains $expected) {
         throw "$expected is not found"
     }
-    git config scaled-git.defaultServiceLine $defaultServiceLine
+    Invoke-ProcessLogs "git config scaled-git.defaultServiceLine $defaultServiceLine" { git config scaled-git.defaultServiceLine $defaultServiceLine }
     Write-Host "Set default service line: $defaultServiceLine"
 } else {
     Write-Host "Using previous default service line: $($oldConfig.defaultServiceLine)"
 }
 
 if ($enableAtomicPush) {
-	git config scaled-git.atomicPushEnabled true
+	Invoke-ProcessLogs "git config scaled-git.atomicPushEnabled true" { git config scaled-git.atomicPushEnabled true }
 	Write-Host "Enabling atomic push"
 }
 
 if ($disableAtomicPush) {
-	git config scaled-git.atomicPushEnabled false
+	Invoke-ProcessLogs "git config scaled-git.atomicPushEnabled false" { git config scaled-git.atomicPushEnabled false }
 	Write-Host "Disabling atomic push"
 }
