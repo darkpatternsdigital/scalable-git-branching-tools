@@ -1,0 +1,27 @@
+name: Run Integration Tests
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+jobs:
+  test-integration:
+    strategy:
+      # Report every OS, since git behaves differently across them.
+      fail-fast: false
+      matrix:
+        os: ['ubuntu-latest', 'windows-latest', 'macos-latest']
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Output versions
+      shell: pwsh
+      run: |
+        git --version
+        $PSVersionTable.PSVersion.ToString()
+        Get-Module -ListAvailable Pester | Select-Object Name, Version
+
+    - name: Run integration tests
+      shell: pwsh
+      run: |
+        ./integration/Invoke-IntegrationTests.ps1 -verbosity Detailed
