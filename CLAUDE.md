@@ -11,6 +11,8 @@ Invoke-Pester                                  # all unit tests (CI runs this on
 Invoke-Pester -Path ./git-new.tests.ps1        # one test file
 Invoke-Pester -Path ./git-new.tests.ps1 -FullNameFilter '*standard functionality*'  # one test
 ./reset.ps1                                    # unload this repo's cached modules after editing a .psm1
+./integration/Invoke-IntegrationTests.ps1      # integration tests against real git (not run by plain Invoke-Pester)
+./integration/Invoke-IntegrationTests.ps1 -Path ./integration/smoke.Integration.ps1  # one integration file
 docker build .                                 # end-to-end: runs Pester, then every demos/demo-*.ps1 against real git
 ```
 
@@ -55,7 +57,8 @@ Errors go through a diagnostics list (`utils/framework/diagnostic-framework.psm1
 - Every module `X.psm1` has `X.tests.ps1` beside it. Most also have `X.mocks.psm1`, which exports `Initialize-*` helpers that set up Pester mocks for that module and return them so tests can check them with `Invoke-VerifyMock $mocks -Times 1`.
 - Test files dot-source `utils/testing.ps1`. It loads `utils/testing/Lock-Git.ps1`, which mocks `git` in every module to throw `Unmocked git command`, and blocks real process creation. Every git call in a unit test must be mocked explicitly, usually through the `Initialize-*` helpers.
 - Command-level tests (`git-*.tests.ps1`) mock at the action level (`Initialize-LocalAction*`, `Initialize-FinalizeAction*`), not the raw git level.
-- Real-git coverage comes from `demos/demo-*.ps1`, run inside Docker by `docker build .`.
+- Real-git coverage comes from the integration tests in `integration/` (run locally; not yet in CI or Docker, see #23) and from `demos/demo-*.ps1`, which `docker build .` runs. Mocks match the exact git command line the code produces, so only real git catches a command git rejects.
+- Integration tests are `integration/*.Integration.ps1` files, tagged `Integration`; the extension keeps them out of a plain `Invoke-Pester`. Each test calls `New-IntegrationRepo` (from `integration/Integration.psm1`) for a temp repo with a local bare remote and the aliases installed, runs the tools with `Invoke-GitAlias` or `Invoke-ToolScript` (child processes, isolated from the user's git config), checks state with `Get-RemoteBranches` / `Get-RemoteDependencies`, and calls `Remove-IntegrationRepo` afterwards. Never load `utils/testing.ps1` in them: it mocks `git`.
 
 ## Branching
 

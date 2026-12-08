@@ -1,0 +1,123 @@
+# Helpers for integration tests: each test gets a temporary repository with a
+# local bare remote, runs the tools in child processes against real git, and
+# checks the resulting state.
+
+$toolsPath = (Resolve-Path "$PSScriptRoot/..").Path
+
+# Environment variables set for every repository, so the user's own git
+# configuration (signing, hooks, aliases) cannot affect the tests.
+function Get-IsolatedEnvironment([string] $root) {
+    return [ordered]@{
+        GIT_CONFIG_GLOBAL = (Join-Path $root 'gitconfig')
+        GIT_CONFIG_NOSYSTEM = '1'
+        GIT_AUTHOR_NAME = 'Integration Test'
+        GIT_AUTHOR_EMAIL = 'integration@example.com'
+        GIT_COMMITTER_NAME = 'Integration Test'
+        GIT_COMMITTER_EMAIL = 'integration@example.com'
+    }
+}
+
+function Invoke-QuietGit {
+    & git @args 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "git $args failed with exit code $LASTEXITCODE" }
+}
+
+# Creates a repository with an initial commit on `main`, pushed to a local bare
+# remote named `origin`, with the tools' aliases installed by `init.ps1`.
+function New-IntegrationRepo {
+    $root = Join-Path ([IO.Path]::GetTempPath()) "sgbt-integration-$([Guid]::NewGuid().ToString('n').Substring(0, 8))"
+    New-Item -ItemType Directory $root | Out-Null
+
+    $environment = Get-IsolatedEnvironment $root
+    $savedEnvironment = @{}
+    foreach ($key in $environment.Keys) {
+        $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key)
+        [Environment]::SetEnvironmentVariable($key, $environment[$key])
+    }
+    New-Item -ItemType File $environment.GIT_CONFIG_GLOBAL | Out-Null
+
+    $repo = [pscustomobject]@{
+        Root = $root
+        Remote = (Join-Path $root 'remote.git')
+        Path = (Join-Path $root 'repo')
+        SavedEnvironment = $savedEnvironment
+    }
+    try {
+        Invoke-QuietGit init -q --bare -b main $repo.Remote
+        Invoke-QuietGit init -q -b main $repo.Path
+        Invoke-QuietGit -C $repo.Path commit -q --allow-empty -m 'Initial commit'
+        Invoke-QuietGit -C $repo.Path remote add origin $repo.Remote
+        Invoke-QuietGit -C $repo.Path push -q -u origin main
+
+        $init = Invoke-ToolScript $repo -script 'init.ps1'
+        if ($init.ExitCode -ne 0) { throw "init.ps1 failed: $($init.Output)" }
+    } catch {
+        # Setup failed, so the caller never gets $repo to clean up.
+        Remove-IntegrationRepo $repo
+        throw
+    }
+    return $repo
+}
+
+# Restores the environment and deletes the repository. Safe to call with $null,
+# such as from AfterEach when New-IntegrationRepo threw.
+function Remove-IntegrationRepo($repo) {
+    if ($null -eq $repo) { return }
+    foreach ($key in $repo.SavedEnvironment.Keys) {
+        # PowerShell passes $null to a string parameter as '', which would leave
+        # the variable set but empty; NullString deletes it.
+        $value = $repo.SavedEnvironment[$key] ?? [NullString]::Value
+        [Environment]::SetEnvironmentVariable($key, $value)
+    }
+    try {
+        Remove-Item -Recurse -Force $repo.Root -ErrorAction Stop
+    } catch {
+        Write-Warning "Could not delete integration test repository $($repo.Root): $_"
+    }
+}
+
+# Runs a git alias installed by init.ps1, such as `new` or `add-deps`.
+function Invoke-GitAlias(
+    [Parameter(Mandatory, Position = 0)] $repo,
+    [Parameter(ValueFromRemainingArguments)][string[]] $arguments
+) {
+    return Invoke-CommandResult { & git -C $repo.Path @arguments }
+}
+
+# Runs one of the tools' scripts directly in a new process of the running
+# PowerShell, the way automation does. -script is the file name, such as
+# `git-new.ps1`.
+function Invoke-ToolScript(
+    [Parameter(Mandatory, Position = 0)] $repo,
+    [Parameter(Mandatory)][string] $script,
+    [Parameter(ValueFromRemainingArguments)][string[]] $arguments
+) {
+    $pwsh = (Get-Process -Id $PID).Path
+    return Invoke-CommandResult { & $pwsh -NoProfile -WorkingDirectory $repo.Path -File (Join-Path $toolsPath $script) @arguments }
+}
+
+# Runs a native command and returns its exit code and combined output lines.
+function Invoke-CommandResult([scriptblock] $command) {
+    $output = & $command 2>&1 | ForEach-Object { "$_" }
+    return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
+}
+
+function Get-RemoteBranches([Parameter(Mandatory)] $repo) {
+    return [string[]](git -C $repo.Remote for-each-ref '--format=%(refname:short)' refs/heads)
+}
+
+# Reads the dependency graph from the remote's `$dependencies` branch, as a
+# hashtable of branch name to its dependencies.
+function Get-RemoteDependencies([Parameter(Mandatory)] $repo) {
+    $result = @{}
+    # -z: NUL-separated entries with unquoted paths, so any branch name parses.
+    $entries = (git -C $repo.Remote ls-tree -r -z '$dependencies' 2>$null) -join "`n" -split "`0" | Where-Object { $_ }
+    foreach ($entry in $entries) {
+        $record, $name = $entry.Split("`t", 2)
+        $hash = $record.Split(' ')[2]
+        $result[$name] = [string[]](git -C $repo.Remote cat-file -p $hash | Where-Object { $_ })
+    }
+    return $result
+}
+
+Export-ModuleMember -Function New-IntegrationRepo, Remove-IntegrationRepo, Invoke-GitAlias, Invoke-ToolScript, Get-RemoteBranches, Get-RemoteDependencies
