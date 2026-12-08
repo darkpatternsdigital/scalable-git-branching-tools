@@ -46,7 +46,7 @@ Describe 'Get-Configuration' {
         Invoke-MockGit 'config scaled-git.remote' { 'github' }
         Invoke-MockGit 'config scaled-git.dependencyBranch' { 'dependency-config' }
         Invoke-MockGit 'config scaled-git.defaultServiceLine' { 'trunk' }
-        Invoke-MockGit 'config scaled-git.atomicPushEnabled' { $false }
+        Invoke-MockGit 'config scaled-git.atomicPushEnabled' { 'false' }
 
         Get-Configuration | Assert-ShouldBeObject @{ remote = 'github'; dependencyBranch = 'dependency-config'; defaultServiceLine = 'trunk'; atomicPushEnabled = $false }
     }

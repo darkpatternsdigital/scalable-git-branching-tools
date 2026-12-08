@@ -21,7 +21,7 @@ function Initialize-ToolConfiguration(
 
     Invoke-MockGit 'config scaled-git.dependencyBranch' $dependencyBranchName
     Invoke-MockGit 'config scaled-git.defaultServiceLine' -MockWith $defaultServiceLine
-    Invoke-MockGit 'config scaled-git.atomicPushEnabled' -MockWith (-not $noAtomicPush)
+    Invoke-MockGit 'config scaled-git.atomicPushEnabled' -MockWith "$(-not $noAtomicPush)".ToLower()
 }
 
 Export-ModuleMember -Function Initialize-ToolConfiguration

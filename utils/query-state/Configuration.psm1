@@ -1,3 +1,4 @@
+Import-Module -Scope Local "$PSScriptRoot/../framework.psm1"
 
 function Get-Configuration() {
     try {
@@ -13,14 +14,22 @@ function Get-Configuration() {
     }
 }
 
+function Get-GitConfigValue([string] $key) {
+    return Invoke-ProcessLogs "git config $key" {
+        git config $key
+    } -allowSuccessOutput
+}
+
 function Get-ConfiguredRemote() {
-    $result = git config scaled-git.remote
+    $result = Get-GitConfigValue scaled-git.remote
     if ($null -ne $result) { return $result }
-    return git remote | Select-Object -First 1
+    return Invoke-ProcessLogs "git remote" {
+        git remote
+    } -allowSuccessOutput | Select-Object -First 1
 }
 
 function Get-ConfiguredDependencyBranch() {
-    $result = git config scaled-git.dependencyBranch
+    $result = Get-GitConfigValue scaled-git.dependencyBranch
     if ($null -ne $result) {
         return $result;
     }
@@ -28,10 +37,13 @@ function Get-ConfiguredDependencyBranch() {
 }
 
 function Get-ConfiguredDefaultServiceLine([string]$remote) {
-    $result = git config scaled-git.defaultServiceLine
+    $result = Get-GitConfigValue scaled-git.defaultServiceLine
     if ($null -ne $result) { return $result }
 
-    git rev-parse --verify ($null -eq $remote -OR $remote -eq '' ? 'main' : "$($remote)/main") -q > $null 2> $null
+    $mainRef = $null -eq $remote -OR $remote -eq '' ? 'main' : "$($remote)/main"
+    Invoke-ProcessLogs "git rev-parse --verify $mainRef -q" {
+        git rev-parse --verify $mainRef -q
+    }
     if ($LASTEXITCODE -eq 0) {
         return "main"
     }
@@ -39,7 +51,7 @@ function Get-ConfiguredDefaultServiceLine([string]$remote) {
 }
 
 function Get-ConfiguredAtomicPushEnabled() {
-	$result = git config scaled-git.atomicPushEnabled
+	$result = Get-GitConfigValue scaled-git.atomicPushEnabled
 	if ($null -ne $result) { return [bool]::Parse($result) }
 	return $true
 }
