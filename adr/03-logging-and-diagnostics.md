@@ -1,6 +1,6 @@
 # Logging and Diagnostics
 
-_Status: proposed_
+_Status: accepted_
 
 The tools record every git call they make, so any failure can be debugged
 after the fact. They report each problem with its cause and what to do next,
