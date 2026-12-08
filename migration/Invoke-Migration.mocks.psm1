@@ -8,7 +8,7 @@ function Initialize-RunNoMigrations([Parameter(Mandatory)][string] $from) {
         -ParameterFilter $([scriptblock]::Create("(`$args -join ' ').StartsWith('rev-list --count ^$from ')"))
     Invoke-WrapMock $result -MockWith {
             $global:LASTEXITCODE = 0
-            return 0
+            return '0'
         }.GetNewClosure()
     return $result
 }
@@ -20,7 +20,7 @@ function Initialize-RunMigration([Parameter(Mandatory)][string] $from, [Paramete
         -ParameterFilter $([scriptblock]::Create("(`$args -join ' ') -eq 'rev-list --count ^$from $target'"))
     Invoke-WrapMock $result -MockWith {
             $global:LASTEXITCODE = 0
-            return 1
+            return '1'
         }.GetNewClosure()
     return $result
 }

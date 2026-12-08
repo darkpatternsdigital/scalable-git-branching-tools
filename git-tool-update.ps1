@@ -4,6 +4,7 @@ Param(
     [Parameter()][String] $sourceBranch
 )
 
+Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/git.psm1"
 
@@ -15,11 +16,15 @@ try {
         $currentBranch = Get-CurrentBranch
 
         Invoke-PreserveBranch {
-            $oldCommit = git rev-parse --verify HEAD
+            $oldCommit = Invoke-ProcessLogs "git rev-parse --verify HEAD" {
+                git rev-parse --verify HEAD
+            } -allowSuccessOutput
 
             if ($sourceBranch -ne '') {
                 # Change branch
-                git checkout $sourceBranch
+                Invoke-ProcessLogs "git checkout $sourceBranch" {
+                    git checkout $sourceBranch
+                }
                 if ($Global:LASTEXITCODE -ne 0) {
                     throw "Could not switch to $sourceBranch"
                 }
@@ -29,7 +34,9 @@ try {
                 $sourceBranch = $currentBranch
             }
             Write-Host "Updating git-tools to latest on $($sourceBranch)"
-            git pull --ff-only
+            Invoke-ProcessLogs "git pull --ff-only" {
+                git pull --ff-only
+            }
             if ($Global:LASTEXITCODE -ne 0) {
                 throw "Could not pull latest for $($sourceBranch)"
             }
