@@ -1,11 +1,13 @@
 Import-Module -Scope Local "$PSScriptRoot/../core.psm1"
+Import-Module -Scope Local "$PSScriptRoot/../framework.psm1"
 
 function Invoke-WriteBlob([System.Byte[]]$inputBytes) {
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = 'git'
     $startInfo.Arguments = 'hash-object -w --stdin'
 
-    return Invoke-PipeToProcess `
+    return Invoke-ProcessLogs "git hash-object -w --stdin" {
+      Invoke-PipeToProcess `
         -ProcessStartInfo $startInfo `
         -Action {
             param([System.IO.Stream] $StdinStream, [System.IO.Stream] $StdoutStream)
@@ -26,8 +28,7 @@ function Invoke-WriteBlob([System.Byte[]]$inputBytes) {
                 $reader.Dispose()
             }
         }
-
-    return $result
+    } -allowSuccessOutput
 }
 
 Export-ModuleMember -Function Invoke-WriteBlob

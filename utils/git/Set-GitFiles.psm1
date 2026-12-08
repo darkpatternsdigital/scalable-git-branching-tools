@@ -1,3 +1,4 @@
+Import-Module -Scope Local "$PSScriptRoot/../framework.psm1"
 Import-Module -Scope Local "$PSScriptRoot/../core/ConvertTo-HashMap.psm1"
 Import-Module -Scope Local "$PSScriptRoot/Invoke-WriteBlob.psm1"
 Import-Module -Scope Local "$PSScriptRoot/Invoke-WriteTree.psm1"
@@ -25,8 +26,12 @@ function Set-GitFiles(
 
     $treeSuffix = '^{tree}'
 
-    $parentCommit = git rev-parse --verify $initialCommitish -q 2> $null
-    $oldTree = git rev-parse --verify ($initialCommitish + $treeSuffix) -q 2> $null
+    $parentCommit = Invoke-ProcessLogs "git rev-parse --verify $initialCommitish -q" {
+        git rev-parse --verify $initialCommitish -q
+    } -allowSuccessOutput
+    $oldTree = Invoke-ProcessLogs "git rev-parse --verify $($initialCommitish + $treeSuffix) -q" {
+        git rev-parse --verify ($initialCommitish + $treeSuffix) -q
+    } -allowSuccessOutput
 
     $newTree = Update-Tree (ConvertTo-Alterations $files) $oldTree
 
@@ -35,7 +40,9 @@ function Set-GitFiles(
     }
 
     $parentSwitch = $null -eq $parentCommit ? @() : @('-p', $parentCommit)
-    $newCommitHash = git commit-tree $newTree -m $commitMessage @parentSwitch
+    $newCommitHash = Invoke-ProcessLogs "git commit-tree $newTree -m '$commitMessage' $parentSwitch" {
+        git commit-tree $newTree -m $commitMessage @parentSwitch
+    } -allowSuccessOutput
     if ($Global:LASTEXITCODE -ne 0) {
         throw "git-commit-tree exited with non-zero exit code: $($Global:LASTEXITCODE)"
     } elseif ($null -eq $newCommitHash -OR -not $newCommitHash -is [string]) {
@@ -60,7 +67,9 @@ function ConvertTo-Alterations([Parameter(Position=1, Mandatory)][PSObject]$file
 }
 
 function Update-Tree($alterations, $treeHash) {
-    $treeEntries = $null -eq $treeHash ? @() : (git ls-tree $treeHash 2> $null)
+    $treeEntries = $null -eq $treeHash ? @() : (Invoke-ProcessLogs "git ls-tree $treeHash" {
+        git ls-tree $treeHash
+    } -allowSuccessOutput)
 
     $treeEntriesByName = $treeEntries | ConvertTo-HashMap { $_.Split("`t")[1] }
 

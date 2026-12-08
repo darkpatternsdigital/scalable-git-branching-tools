@@ -1,4 +1,5 @@
 Import-Module -Scope Local "$PSScriptRoot/../core.psm1"
+Import-Module -Scope Local "$PSScriptRoot/../framework.psm1"
 
 function Invoke-WriteTree([String[]]$treeEntries) {
     $InputVar = $treeEntries -join "`n"
@@ -7,7 +8,8 @@ function Invoke-WriteTree([String[]]$treeEntries) {
     $startInfo.FileName = 'git'
     $startInfo.Arguments = 'mktree'
 
-    return Invoke-PipeToProcess `
+    return Invoke-ProcessLogs "git mktree" {
+      Invoke-PipeToProcess `
         -ProcessStartInfo $startInfo `
         -Action {
             param([System.IO.Stream] $StdinStream, [System.IO.Stream] $StdoutStream)
@@ -29,8 +31,7 @@ function Invoke-WriteTree([String[]]$treeEntries) {
                 $reader.Dispose()
             }
         }
-
-    return $result
+    } -allowSuccessOutput
 }
 
 Export-ModuleMember -Function Invoke-WriteTree
