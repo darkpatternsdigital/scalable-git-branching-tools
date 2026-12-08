@@ -99,6 +99,16 @@ function Invoke-ToolScript($integrationRepo, $toolScriptName) {
     return Invoke-CommandResult { & $pwsh -NoProfile -WorkingDirectory $integrationRepo.Path -File (Join-Path $toolsPath $toolScriptName) @arguments }
 }
 
+# Runs several of the tools' scripts in one PowerShell session, to catch state
+# that carries over between commands. $commands is PowerShell in which $tools is
+# the tools folder; the result's exit code is that of the last command:
+#     Invoke-ToolSession $repo '& $tools/git-new.ps1 feature/b; & $tools/git-show-deps.ps1'
+function Invoke-ToolSession($integrationRepo, [string] $commands) {
+    $pwsh = (Get-Process -Id $PID).Path
+    $session = "`$tools = '$($toolsPath.Replace("'", "''"))'`n$commands`nexit `$LASTEXITCODE"
+    return Invoke-CommandResult { & $pwsh -NoProfile -WorkingDirectory $integrationRepo.Path -Command $session }
+}
+
 # Runs a native command and returns its exit code and combined output lines.
 function Invoke-CommandResult([scriptblock] $command) {
     $output = & $command 2>&1 | ForEach-Object { "$_" }
@@ -123,4 +133,4 @@ function Get-RemoteDependencies([Parameter(Mandatory)] $repo) {
     return $result
 }
 
-Export-ModuleMember -Function New-IntegrationRepo, Remove-IntegrationRepo, Invoke-GitAlias, Invoke-ToolScript, Get-RemoteBranches, Get-RemoteDependencies
+Export-ModuleMember -Function New-IntegrationRepo, Remove-IntegrationRepo, Invoke-GitAlias, Invoke-ToolScript, Invoke-ToolSession, Get-RemoteBranches, Get-RemoteDependencies
