@@ -17,7 +17,7 @@ function VerifyTreeEntries([String[]]$treeEntries, [scriptblock]$action) {
             -StdoutStream $StdOut `
             -StderrStream $StdErr | Out-Null
 
-        $inputResult = [Text.Encoding]::UTF8.GetString($StdIn.ToArray()).Split("`n")
+        $inputResult = [Text.Encoding]::UTF8.GetString($StdIn.ToArray()).Split("`0") | Where-Object { $_ }
     } finally {
         $StdIn.Dispose()
         $StdOut.Dispose()
