@@ -40,10 +40,12 @@ function Select-AllDependencyBranches([switch]$refresh, [Parameter()][AllowNull(
 	# --format would be nice to use, but it was introduced in git version 2.36, which isn't the default installed yet.
 	# Rather than adding a version check, I figured parsing it would be fine.
 	# The default format is: permission ' blob ' hash '`t' branchName
-	$treeEntries = (Invoke-ProcessLogs "git ls-tree -r $dependencyBranch" {
-		git ls-tree -r $dependencyBranch
-	} -allowSuccessOutput) | ForEach-Object {
-		$record, $name = $_.Split("`t")
+	# -z separates entries with NUL and leaves names unquoted; without it, git
+	# quotes non-ASCII branch names.
+	$treeEntries = (Invoke-ProcessLogs "git ls-tree -r -z $dependencyBranch" {
+		git ls-tree -r -z $dependencyBranch
+	} -allowSuccessOutput) -join "`n" -split "`0" | Where-Object { $_ } | ForEach-Object {
+		$record, $name = $_.Split("`t", 2)
 		$permission, $type, $hash = $record.Split(' ')
 		@{ hash = $hash; name = $name }
 	}
