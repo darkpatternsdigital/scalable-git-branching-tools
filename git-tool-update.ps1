@@ -16,7 +16,7 @@ try {
         $currentBranch = Get-CurrentBranch
 
         Invoke-PreserveBranch {
-            $oldCommit = Invoke-ProcessLogs "git rev-parse --verify HEAD" {
+            $oldCommit = Invoke-ProcessLogs "git rev-parse --verify HEAD" -quiet {
                 git rev-parse --verify HEAD
             } -allowSuccessOutput
 

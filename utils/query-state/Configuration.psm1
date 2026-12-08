@@ -15,7 +15,7 @@ function Get-Configuration() {
 }
 
 function Get-GitConfigValue([string] $key) {
-    return Invoke-ProcessLogs "git config $key" {
+    return Invoke-ProcessLogs "git config $key" -quiet {
         git config $key
     } -allowSuccessOutput
 }
@@ -23,7 +23,7 @@ function Get-GitConfigValue([string] $key) {
 function Get-ConfiguredRemote() {
     $result = Get-GitConfigValue scaled-git.remote
     if ($null -ne $result) { return $result }
-    return Invoke-ProcessLogs "git remote" {
+    return Invoke-ProcessLogs "git remote" -quiet {
         git remote
     } -allowSuccessOutput | Select-Object -First 1
 }
@@ -41,7 +41,7 @@ function Get-ConfiguredDefaultServiceLine([string]$remote) {
     if ($null -ne $result) { return $result }
 
     $mainRef = $null -eq $remote -OR $remote -eq '' ? 'main' : "$($remote)/main"
-    Invoke-ProcessLogs "git rev-parse --verify $mainRef -q" {
+    Invoke-ProcessLogs "git rev-parse --verify $mainRef -q" -quiet {
         git rev-parse --verify $mainRef -q
     }
     if ($LASTEXITCODE -eq 0) {

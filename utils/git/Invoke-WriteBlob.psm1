@@ -6,7 +6,7 @@ function Invoke-WriteBlob([System.Byte[]]$inputBytes) {
     $startInfo.FileName = 'git'
     $startInfo.Arguments = 'hash-object -w --stdin'
 
-    return Invoke-ProcessLogs "git hash-object -w --stdin" {
+    return Invoke-ProcessLogs "git hash-object -w --stdin" -quiet {
       Invoke-PipeToProcess `
         -ProcessStartInfo $startInfo `
         -Action {

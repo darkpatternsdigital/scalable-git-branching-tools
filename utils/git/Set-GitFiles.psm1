@@ -26,10 +26,10 @@ function Set-GitFiles(
 
     $treeSuffix = '^{tree}'
 
-    $parentCommit = Invoke-ProcessLogs "git rev-parse --verify $initialCommitish -q" {
+    $parentCommit = Invoke-ProcessLogs "git rev-parse --verify $initialCommitish -q" -quiet {
         git rev-parse --verify $initialCommitish -q
     } -allowSuccessOutput
-    $oldTree = Invoke-ProcessLogs "git rev-parse --verify $($initialCommitish + $treeSuffix) -q" {
+    $oldTree = Invoke-ProcessLogs "git rev-parse --verify $($initialCommitish + $treeSuffix) -q" -quiet {
         git rev-parse --verify ($initialCommitish + $treeSuffix) -q
     } -allowSuccessOutput
 
@@ -40,7 +40,7 @@ function Set-GitFiles(
     }
 
     $parentSwitch = $null -eq $parentCommit ? @() : @('-p', $parentCommit)
-    $newCommitHash = Invoke-ProcessLogs "git commit-tree $newTree -m '$commitMessage' $parentSwitch" {
+    $newCommitHash = Invoke-ProcessLogs "git commit-tree $newTree -m '$commitMessage' $parentSwitch" -quiet {
         git commit-tree $newTree -m $commitMessage @parentSwitch
     } -allowSuccessOutput
     if ($Global:LASTEXITCODE -ne 0) {
@@ -67,7 +67,7 @@ function ConvertTo-Alterations([Parameter(Position=1, Mandatory)][PSObject]$file
 }
 
 function Update-Tree($alterations, $treeHash) {
-    $treeEntries = $null -eq $treeHash ? @() : (Invoke-ProcessLogs "git ls-tree $treeHash" {
+    $treeEntries = $null -eq $treeHash ? @() : (Invoke-ProcessLogs "git ls-tree $treeHash" -quiet {
         git ls-tree $treeHash
     } -allowSuccessOutput)
 

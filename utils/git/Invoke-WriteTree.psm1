@@ -8,7 +8,7 @@ function Invoke-WriteTree([String[]]$treeEntries) {
     $startInfo.FileName = 'git'
     $startInfo.Arguments = 'mktree'
 
-    return Invoke-ProcessLogs "git mktree" {
+    return Invoke-ProcessLogs "git mktree" -quiet {
       Invoke-PipeToProcess `
         -ProcessStartInfo $startInfo `
         -Action {

@@ -19,7 +19,7 @@ function New-ResultAfterCleanup([object] $result) {
 function Get-GitHead() {
     $prevHead = Get-CurrentBranch
     if ($prevHead -eq $nil) {
-        $prevHead = Invoke-ProcessLogs "git rev-parse HEAD" {
+        $prevHead = Invoke-ProcessLogs "git rev-parse HEAD" -quiet {
             git rev-parse HEAD
         } -allowSuccessOutput
     }
