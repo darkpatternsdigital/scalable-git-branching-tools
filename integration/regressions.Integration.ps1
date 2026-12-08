@@ -93,7 +93,7 @@ Describe 'regressions caught only by real git' -Tag 'Integration' {
         (Get-RemoteDependencies $repo)['feature/c'] | Should -Be @('feature/a', 'feature/b')
         Merge-IntoMain $repo feature/c
 
-        $result = Invoke-GitAlias $repo release feature/c main -cleanupOnly -preserve 'feature/a,feature/b'
+        $result = Invoke-GitAlias $repo release feature/c main -cleanupOnly -preserve feature/a,feature/b
 
         $result.ExitCode | Should -Be 0
         $branches = Get-RemoteBranches $repo
