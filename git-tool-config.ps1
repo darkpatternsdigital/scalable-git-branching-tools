@@ -13,11 +13,20 @@ Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
 
 $oldConfig = Get-Configuration
 
+# Sets a tool setting; on failure, shows git's reason and stops.
+function Set-ToolSetting([string] $key, [string] $value) {
+    Invoke-ProcessLogs "git config $key $value" -quiet { git config $key $value }
+    if ($LASTEXITCODE -ne 0) {
+        Show-ProcessLogs
+        throw "Could not set $key"
+    }
+}
+
 if ($remote -ne '') {
     if ((Invoke-ProcessLogs "git remote" -quiet { git remote } -allowSuccessOutput) -notcontains $remote) {
         throw "$remote not a valid remote for the repo."
     } else {
-        Invoke-ProcessLogs "git config scaled-git.remote $remote" -quiet { git config scaled-git.remote $remote }
+        Set-ToolSetting scaled-git.remote $remote
     }
     Write-Host "Set remote: $remote"
 } else {
@@ -26,7 +35,7 @@ if ($remote -ne '') {
 }
 
 if ($dependencyBranch -ne '') {
-    Invoke-ProcessLogs "git config scaled-git.dependencyBranch $dependencyBranch" -quiet { git config scaled-git.dependencyBranch $dependencyBranch }
+    Set-ToolSetting scaled-git.dependencyBranch $dependencyBranch
     Write-Host "Set dependency tracking branch: $dependencyBranch"
 } else {
     Write-Host "Using previous dependency tracking branch: $($oldConfig.dependencyBranch)"
@@ -40,18 +49,18 @@ if ($defaultServiceLine -ne '') {
     if ($branches -notcontains $expected) {
         throw "$expected is not found"
     }
-    Invoke-ProcessLogs "git config scaled-git.defaultServiceLine $defaultServiceLine" -quiet { git config scaled-git.defaultServiceLine $defaultServiceLine }
+    Set-ToolSetting scaled-git.defaultServiceLine $defaultServiceLine
     Write-Host "Set default service line: $defaultServiceLine"
 } else {
     Write-Host "Using previous default service line: $($oldConfig.defaultServiceLine)"
 }
 
 if ($enableAtomicPush) {
-	Invoke-ProcessLogs "git config scaled-git.atomicPushEnabled true" -quiet { git config scaled-git.atomicPushEnabled true }
+	Set-ToolSetting scaled-git.atomicPushEnabled true
 	Write-Host "Enabling atomic push"
 }
 
 if ($disableAtomicPush) {
-	Invoke-ProcessLogs "git config scaled-git.atomicPushEnabled false" -quiet { git config scaled-git.atomicPushEnabled false }
+	Set-ToolSetting scaled-git.atomicPushEnabled false
 	Write-Host "Disabling atomic push"
 }
