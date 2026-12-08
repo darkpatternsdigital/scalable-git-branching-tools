@@ -7,7 +7,8 @@ Describe 'process log coverage' {
     BeforeAll {
         $root = Resolve-Path "$PSScriptRoot/../.."
         $sourceFiles = @(
-            Get-ChildItem -Path $root -Filter 'git-*.ps1'
+            # All root scripts, including init.ps1, which git-tool-update.ps1 also runs.
+            Get-ChildItem -Path $root -Filter '*.ps1'
             Get-ChildItem -Path (Join-Path $root 'utils'), (Join-Path $root 'migration') -Recurse -Include '*.ps1', '*.psm1'
         ) | Where-Object {
             $_.Name -notmatch '\.(tests|mocks)\.ps' -and
@@ -15,6 +16,19 @@ Describe 'process log coverage' {
             $_.FullName -notmatch '[\\/]utils[\\/]testing' -and
             # Invoke-PipeToProcess is defined here; its callers are checked instead.
             $_.Name -ne 'Invoke-PipeToProcess.psm1'
+        }
+
+        # True if $node is inside a script block passed to Invoke-ProcessLogs
+        # (not, for example, inside its description string).
+        function Test-InsideProcessLogsBlock($node) {
+            for ($current = $node; $null -ne $current.Parent; $current = $current.Parent) {
+                if ($current -is [System.Management.Automation.Language.ScriptBlockExpressionAst] -and
+                    $current.Parent -is [System.Management.Automation.Language.CommandAst] -and
+                    $current.Parent.GetCommandName() -eq 'Invoke-ProcessLogs') {
+                    return $true
+                }
+            }
+            return $false
         }
     }
 
@@ -24,19 +38,10 @@ Describe 'process log coverage' {
             $calls = $ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.CommandAst] -and
-                $node.GetCommandName() -in @('git', 'Invoke-PipeToProcess')
+                $node.GetCommandName() -in @('git', 'git.exe', 'Invoke-PipeToProcess')
             }, $true)
             foreach ($call in $calls) {
-                $parent = $call.Parent
-                $covered = $false
-                while ($null -ne $parent) {
-                    if ($parent -is [System.Management.Automation.Language.CommandAst] -and $parent.GetCommandName() -eq 'Invoke-ProcessLogs') {
-                        $covered = $true
-                        break
-                    }
-                    $parent = $parent.Parent
-                }
-                if (-not $covered) {
+                if (-not (Test-InsideProcessLogsBlock $call)) {
                     "$([IO.Path]::GetRelativePath($root, $file.FullName)):$($call.Extent.StartLineNumber): $($call.Extent.Text)"
                 }
             }
