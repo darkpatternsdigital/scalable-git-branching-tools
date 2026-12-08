@@ -49,7 +49,7 @@ function New-IntegrationRepo {
         Invoke-QuietGit -C $repo.Path remote add origin $repo.Remote
         Invoke-QuietGit -C $repo.Path push -q -u origin main
 
-        $init = Invoke-ToolScript $repo -script 'init.ps1'
+        $init = Invoke-ToolScript $repo 'init.ps1'
         if ($init.ExitCode -ne 0) { throw "init.ps1 failed: $($init.Output)" }
     } catch {
         # Setup failed, so the caller never gets $repo to clean up.
@@ -76,24 +76,27 @@ function Remove-IntegrationRepo($repo) {
     }
 }
 
-# Runs a git alias installed by init.ps1, such as `new` or `add-deps`.
-function Invoke-GitAlias(
-    [Parameter(Mandatory, Position = 0)] $repo,
-    [Parameter(ValueFromRemainingArguments)][string[]] $arguments
-) {
-    return Invoke-CommandResult { & git -C $repo.Path @arguments }
+# Invoke-GitAlias and Invoke-ToolScript are simple functions on purpose: an
+# advanced function (any [Parameter] attribute) gets PowerShell's common
+# parameters, so a tool option such as `-d` would be taken as `-Debug` and never
+# reach the tool. In a simple function, options that don't match a declared
+# parameter pass through in $args. The declared parameters have names no tool
+# option abbreviates to.
+
+# Runs a git alias installed by init.ps1, such as `new` or `add-deps`:
+#     Invoke-GitAlias $repo new feature/b -d feature/a
+function Invoke-GitAlias($integrationRepo) {
+    $arguments = $args
+    return Invoke-CommandResult { & git -C $integrationRepo.Path @arguments }
 }
 
 # Runs one of the tools' scripts directly in a new process of the running
-# PowerShell, the way automation does. -script is the file name, such as
-# `git-new.ps1`.
-function Invoke-ToolScript(
-    [Parameter(Mandatory, Position = 0)] $repo,
-    [Parameter(Mandatory)][string] $script,
-    [Parameter(ValueFromRemainingArguments)][string[]] $arguments
-) {
+# PowerShell, the way automation does:
+#     Invoke-ToolScript $repo git-new.ps1 feature/b -d feature/a
+function Invoke-ToolScript($integrationRepo, $toolScriptName) {
+    $arguments = $args
     $pwsh = (Get-Process -Id $PID).Path
-    return Invoke-CommandResult { & $pwsh -NoProfile -WorkingDirectory $repo.Path -File (Join-Path $toolsPath $script) @arguments }
+    return Invoke-CommandResult { & $pwsh -NoProfile -WorkingDirectory $integrationRepo.Path -File (Join-Path $toolsPath $toolScriptName) @arguments }
 }
 
 # Runs a native command and returns its exit code and combined output lines.

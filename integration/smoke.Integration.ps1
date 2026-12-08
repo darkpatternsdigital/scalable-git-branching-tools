@@ -20,11 +20,23 @@ Describe 'integration smoke tests' -Tag 'Integration' {
         (Get-RemoteDependencies $repo)['feature/a'] | Should -Be @('main')
     }
 
+    It 'passes short options such as -d through the alias and script helpers' {
+        # -d must reach the tools, not be taken as PowerShell's -Debug.
+        (Invoke-GitAlias $repo new feature/a).ExitCode | Should -Be 0
+
+        (Invoke-GitAlias $repo new feature/b -d feature/a).ExitCode | Should -Be 0
+        (Invoke-ToolScript $repo 'git-new.ps1' feature/c -d feature/a).ExitCode | Should -Be 0
+
+        $dependencies = Get-RemoteDependencies $repo
+        $dependencies['feature/b'] | Should -Be @('feature/a')
+        $dependencies['feature/c'] | Should -Be @('feature/a')
+    }
+
     It 'creates a branch by calling the script directly' {
         (Invoke-GitAlias $repo new feature/a).ExitCode | Should -Be 0
         (Invoke-GitAlias $repo new feature/b).ExitCode | Should -Be 0
 
-        $result = Invoke-ToolScript $repo -script 'git-new.ps1' feature/c -dependencyBranches 'feature/a,feature/b'
+        $result = Invoke-ToolScript $repo 'git-new.ps1' feature/c -dependencyBranches 'feature/a,feature/b'
 
         $result.ExitCode | Should -Be 0
         $result.Output | Should -Contain "Switched to branch 'feature/c'"
