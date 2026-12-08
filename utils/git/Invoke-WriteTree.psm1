@@ -9,28 +9,28 @@ function Invoke-WriteTree([String[]]$treeEntries) {
     $startInfo.Arguments = 'mktree'
 
     return Invoke-ProcessLogs "git mktree" -quiet {
-      Invoke-PipeToProcess `
-        -ProcessStartInfo $startInfo `
-        -Action {
-            param([System.IO.Stream] $StdinStream, [System.IO.Stream] $StdoutStream)
+        Invoke-PipeToProcess `
+            -ProcessStartInfo $startInfo `
+            -Action {
+                param([System.IO.Stream] $StdinStream, [System.IO.Stream] $StdoutStream)
 
-            $reader = New-Object System.IO.StreamReader $StdoutStream
+                $reader = New-Object System.IO.StreamReader $StdoutStream
 
-            try
-            {
-                [byte[]]$InputBytes = [Text.Encoding]::UTF8.GetBytes($InputVar)
-                $StdinStream.Write($InputBytes, 0, $InputBytes.Length)
-                $StdinStream.Flush()
-                $StdinStream.Close()
-                return $reader.ReadToEnd().Trim()
+                try
+                {
+                    [byte[]]$InputBytes = [Text.Encoding]::UTF8.GetBytes($InputVar)
+                    $StdinStream.Write($InputBytes, 0, $InputBytes.Length)
+                    $StdinStream.Flush()
+                    $StdinStream.Close()
+                    return $reader.ReadToEnd().Trim()
+                }
+                finally
+                {
+                    # Close streams
+                    $StdinStream.Close()
+                    $reader.Dispose()
+                }
             }
-            finally
-            {
-                # Close streams
-                $StdinStream.Close()
-                $reader.Dispose()
-            }
-        }
     } -allowSuccessOutput
 }
 

@@ -7,27 +7,27 @@ function Invoke-WriteBlob([System.Byte[]]$inputBytes) {
     $startInfo.Arguments = 'hash-object -w --stdin'
 
     return Invoke-ProcessLogs "git hash-object -w --stdin" -quiet {
-      Invoke-PipeToProcess `
-        -ProcessStartInfo $startInfo `
-        -Action {
-            param([System.IO.Stream] $StdinStream, [System.IO.Stream] $StdoutStream)
+        Invoke-PipeToProcess `
+            -ProcessStartInfo $startInfo `
+            -Action {
+                param([System.IO.Stream] $StdinStream, [System.IO.Stream] $StdoutStream)
 
-            $reader = New-Object System.IO.StreamReader $StdoutStream
+                $reader = New-Object System.IO.StreamReader $StdoutStream
 
-            try
-            {
-                $StdinStream.Write($inputBytes, 0, $inputBytes.Length)
-                $StdinStream.Flush()
-                $StdinStream.Close()
-                return $reader.ReadToEnd().Trim()
+                try
+                {
+                    $StdinStream.Write($inputBytes, 0, $inputBytes.Length)
+                    $StdinStream.Flush()
+                    $StdinStream.Close()
+                    return $reader.ReadToEnd().Trim()
+                }
+                finally
+                {
+                    # Close streams
+                    $StdinStream.Close()
+                    $reader.Dispose()
+                }
             }
-            finally
-            {
-                # Close streams
-                $StdinStream.Close()
-                $reader.Dispose()
-            }
-        }
     } -allowSuccessOutput
 }
 
