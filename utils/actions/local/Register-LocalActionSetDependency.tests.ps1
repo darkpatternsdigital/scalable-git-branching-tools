@@ -22,8 +22,8 @@ Describe 'local action "set-dependency"' {
         It 'sets the git file' {
             Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'rev-parse --verify github/my-dependency -q' } { 'dependency-HEAD' }
             Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'rev-parse --verify github/my-dependency^{tree} -q' } { 'dependency-TREE' }
-            Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'ls-tree dependency-TREE' } {
-                "100644 blob 2adfafd75a2c423627081bb19f06dca28d09cd8e`t.dockerignore"
+            Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'ls-tree -z dependency-TREE' } {
+                "100644 blob 2adfafd75a2c423627081bb19f06dca28d09cd8e`t.dockerignore`0"
             }
             Initialize-WriteBlob ([Text.Encoding]::UTF8.GetBytes("baz`nbarbaz`n")) 'new-FILE'
             Mock -CommandName Invoke-WriteTree -ModuleName 'Set-GitFiles' -ParameterFilter {
@@ -141,8 +141,8 @@ Describe 'local action "set-dependency"' {
         It 'sets the git file' {
             Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'rev-parse --verify my-dependency -q' } { 'dependency-HEAD' }
             Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'rev-parse --verify my-dependency^{tree} -q' } { 'dependency-TREE' }
-            Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'ls-tree dependency-TREE' } {
-                "100644 blob 2adfafd75a2c423627081bb19f06dca28d09cd8e`t.dockerignore"
+            Mock git -ModuleName 'Set-GitFiles' -ParameterFilter { ($args -join ' ') -eq 'ls-tree -z dependency-TREE' } {
+                "100644 blob 2adfafd75a2c423627081bb19f06dca28d09cd8e`t.dockerignore`0"
             }
             Initialize-WriteBlob ([Text.Encoding]::UTF8.GetBytes("baz`nbarbaz`n")) 'new-FILE'
             Initialize-WriteTree @(

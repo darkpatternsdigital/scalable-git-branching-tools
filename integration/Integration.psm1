@@ -110,13 +110,15 @@ function Get-RemoteBranches([Parameter(Mandatory)] $repo) {
 }
 
 # Reads the dependency graph from the remote's `$dependencies` branch, as a
-# hashtable of branch name to its dependencies.
+# hashtable of branch name to its dependencies. Throws if a branch has more
+# than one entry, which would mean the tools corrupted the tree.
 function Get-RemoteDependencies([Parameter(Mandatory)] $repo) {
     $result = @{}
     # -z: NUL-separated entries with unquoted paths, so any branch name parses.
     $entries = (git -C $repo.Remote ls-tree -r -z '$dependencies' 2>$null) -join "`n" -split "`0" | Where-Object { $_ }
     foreach ($entry in $entries) {
         $record, $name = $entry.Split("`t", 2)
+        if ($result.ContainsKey($name)) { throw "`$dependencies has more than one entry for '$name'" }
         $hash = $record.Split(' ')[2]
         $result[$name] = [string[]](git -C $repo.Remote cat-file -p $hash | Where-Object { $_ })
     }
