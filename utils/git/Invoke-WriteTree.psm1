@@ -2,13 +2,14 @@ Import-Module -Scope Local "$PSScriptRoot/../core.psm1"
 Import-Module -Scope Local "$PSScriptRoot/../framework.psm1"
 
 function Invoke-WriteTree([String[]]$treeEntries) {
-    $InputVar = $treeEntries -join "`n"
+    # -z: NUL-terminated entries with unquoted names, matching `ls-tree -z`.
+    $InputVar = ($treeEntries | ForEach-Object { "$_`0" }) -join ''
 
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = 'git'
-    $startInfo.Arguments = 'mktree'
+    $startInfo.Arguments = 'mktree -z'
 
-    return Invoke-ProcessLogs "git mktree" -quiet {
+    return Invoke-ProcessLogs "git mktree -z" -quiet {
         Invoke-PipeToProcess `
             -ProcessStartInfo $startInfo `
             -Action {

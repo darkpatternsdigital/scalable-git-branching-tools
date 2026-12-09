@@ -67,11 +67,13 @@ function ConvertTo-Alterations([Parameter(Position=1, Mandatory)][PSObject]$file
 }
 
 function Update-Tree($alterations, $treeHash) {
-    $treeEntries = $null -eq $treeHash ? @() : (Invoke-ProcessLogs "git ls-tree $treeHash" -quiet {
-        git ls-tree $treeHash
-    } -allowSuccessOutput)
+    # -z leaves names unquoted; without it, git quotes non-ASCII names and the
+    # entry being replaced would be written a second time under the plain name.
+    $treeEntries = $null -eq $treeHash ? @() : ((Invoke-ProcessLogs "git ls-tree -z $treeHash" -quiet {
+        git ls-tree -z $treeHash
+    } -allowSuccessOutput) -join "`n" -split "`0" | Where-Object { $_ })
 
-    $treeEntriesByName = $treeEntries | ConvertTo-HashMap { $_.Split("`t")[1] }
+    $treeEntriesByName = $treeEntries | ConvertTo-HashMap { $_.Split("`t", 2)[1] }
 
     if ($null -eq $alterations) { return $treeHash }
 

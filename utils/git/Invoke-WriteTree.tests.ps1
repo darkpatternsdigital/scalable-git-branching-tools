@@ -41,7 +41,7 @@ Describe 'Invoke-WriteTree' {
         $resultCommit = Invoke-WriteTree $inputs
 
         $resultCommit | Should -Be $outputs
-        $testable.inputResult | Should -Be $($inputs -join "`n")
+        $testable.inputResult | Should -Be (($inputs | ForEach-Object { "$_`0" }) -join "")
     }
 
     It 'has a very simple mock' {

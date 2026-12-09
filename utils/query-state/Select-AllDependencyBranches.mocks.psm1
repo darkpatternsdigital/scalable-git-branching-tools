@@ -15,8 +15,8 @@ function Initialize-AllDependencyBranches(
 	Invoke-MockGit "rev-parse --show-toplevel" -MockWith $workDir
 	Invoke-MockGit "rev-parse --verify -q $dependency^{commit}" -MockWith $dependencyCommit
 
-	$treeEntries = $dependencyConfiguration.Keys | ForEach-Object { "100644 blob $_-blob`t$_" } | Sort-Object
-	Invoke-MockGit "ls-tree -r $dependency" -MockWith $treeEntries
+	$treeEntries = ($dependencyConfiguration.Keys | ForEach-Object { "100644 blob $_-blob`t$_" } | Sort-Object | ForEach-Object { "$_`0" }) -join ''
+	Invoke-MockGit "ls-tree -r -z $dependency" -MockWith $treeEntries
 
 	if ($dependencyConfiguration.Count -gt 0) {
 		$result = ($dependencyConfiguration.Keys | ForEach-Object {

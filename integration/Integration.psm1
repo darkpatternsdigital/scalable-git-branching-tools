@@ -83,20 +83,37 @@ function Remove-IntegrationRepo($repo) {
 # parameter pass through in $args. The declared parameters have names no tool
 # option abbreviates to.
 
+# Typed directly, PowerShell passes `a,b` to a native command as one argument,
+# 'a,b'. Splatting an array argument would pass 'a' and 'b' separately, so join
+# array arguments with commas first, as typing the command would.
+function ConvertTo-NativeArguments([object[]] $arguments) {
+    return [string[]]@($arguments | ForEach-Object { $_ -is [array] ? ($_ -join ',') : "$_" })
+}
+
 # Runs a git alias installed by init.ps1, such as `new` or `add-deps`:
-#     Invoke-GitAlias $repo new feature/b -d feature/a
+#     Invoke-GitAlias $repo new feature/c -d feature/a,feature/b
 function Invoke-GitAlias($integrationRepo) {
-    $arguments = $args
+    $arguments = ConvertTo-NativeArguments $args
     return Invoke-CommandResult { & git -C $integrationRepo.Path @arguments }
 }
 
 # Runs one of the tools' scripts directly in a new process of the running
 # PowerShell, the way automation does:
-#     Invoke-ToolScript $repo git-new.ps1 feature/b -d feature/a
+#     Invoke-ToolScript $repo git-new.ps1 feature/c -d feature/a,feature/b
 function Invoke-ToolScript($integrationRepo, $toolScriptName) {
-    $arguments = $args
+    $arguments = ConvertTo-NativeArguments $args
     $pwsh = (Get-Process -Id $PID).Path
     return Invoke-CommandResult { & $pwsh -NoProfile -WorkingDirectory $integrationRepo.Path -File (Join-Path $toolsPath $toolScriptName) @arguments }
+}
+
+# Runs several of the tools' scripts in one PowerShell session, to catch state
+# that carries over between commands. $commands is PowerShell in which $tools is
+# the tools folder; the result's exit code is that of the last command:
+#     Invoke-ToolSession $repo '& $tools/git-new.ps1 feature/b; & $tools/git-show-deps.ps1'
+function Invoke-ToolSession($integrationRepo, [string] $commands) {
+    $pwsh = (Get-Process -Id $PID).Path
+    $session = "`$tools = '$($toolsPath.Replace("'", "''"))'`n$commands`nexit `$LASTEXITCODE"
+    return Invoke-CommandResult { & $pwsh -NoProfile -WorkingDirectory $integrationRepo.Path -Command $session }
 }
 
 # Runs a native command and returns its exit code and combined output lines.
@@ -110,17 +127,19 @@ function Get-RemoteBranches([Parameter(Mandatory)] $repo) {
 }
 
 # Reads the dependency graph from the remote's `$dependencies` branch, as a
-# hashtable of branch name to its dependencies.
+# hashtable of branch name to its dependencies. Throws if a branch has more
+# than one entry, which would mean the tools corrupted the tree.
 function Get-RemoteDependencies([Parameter(Mandatory)] $repo) {
     $result = @{}
     # -z: NUL-separated entries with unquoted paths, so any branch name parses.
     $entries = (git -C $repo.Remote ls-tree -r -z '$dependencies' 2>$null) -join "`n" -split "`0" | Where-Object { $_ }
     foreach ($entry in $entries) {
         $record, $name = $entry.Split("`t", 2)
+        if ($result.ContainsKey($name)) { throw "`$dependencies has more than one entry for '$name'" }
         $hash = $record.Split(' ')[2]
         $result[$name] = [string[]](git -C $repo.Remote cat-file -p $hash | Where-Object { $_ })
     }
     return $result
 }
 
-Export-ModuleMember -Function New-IntegrationRepo, Remove-IntegrationRepo, Invoke-GitAlias, Invoke-ToolScript, Get-RemoteBranches, Get-RemoteDependencies
+Export-ModuleMember -Function New-IntegrationRepo, Remove-IntegrationRepo, Invoke-GitAlias, Invoke-ToolScript, Invoke-ToolSession, Get-RemoteBranches, Get-RemoteDependencies
