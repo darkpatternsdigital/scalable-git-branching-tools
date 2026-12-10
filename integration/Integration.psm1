@@ -85,9 +85,11 @@ function Remove-IntegrationRepo($repo) {
 
 # Typed directly, PowerShell passes `a,b` to a native command as one argument,
 # 'a,b'. Splatting an array argument would pass 'a' and 'b' separately, so join
-# array arguments with commas first, as typing the command would.
+# array arguments with commas first, as typing the command would. The leading
+# comma stops `return` unrolling a one-element array to a string, which a splat
+# would pass as its first character.
 function ConvertTo-NativeArguments([object[]] $arguments) {
-    return [string[]]@($arguments | ForEach-Object { $_ -is [array] ? ($_ -join ',') : "$_" })
+    return , [string[]]@($arguments | ForEach-Object { $_ -is [array] ? ($_ -join ',') : "$_" })
 }
 
 # Runs a git alias installed by init.ps1, such as `new` or `add-deps`:
