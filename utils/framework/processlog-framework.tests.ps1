@@ -9,6 +9,17 @@ Describe 'processlog-framework' {
         Register-ProcessLog
     }
 
+    It 'does not start the progress job for a -quiet call' {
+        Mock -ModuleName 'processlog-framework' -CommandName 'Get-IsQuiet' { return $false }
+        Mock -ModuleName 'processlog-framework' -CommandName 'Start-ThreadJob' { }
+
+        Invoke-ProcessLogs 'quiet call' { 'output' } -quiet | Out-Null
+        Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Start-ThreadJob' -Times 0 -Exactly
+
+        Invoke-ProcessLogs 'normal call' { 'output' } | Out-Null
+        Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Start-ThreadJob' -Times 1 -Exactly
+    }
+
     It 'can handle errors as "exceptions"' {
         Invoke-ProcessLogs 'sample error' {
             Write-Error "full error message"

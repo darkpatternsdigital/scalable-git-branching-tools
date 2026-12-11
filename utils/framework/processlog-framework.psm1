@@ -37,7 +37,7 @@ function Invoke-ProcessLogs {
         [Parameter()] $beginThreshold = 0.5
     )
     $state = @{ isRunning = $true; hasOutput = $false; quiet = $quiet }
-    $quiet = Get-IsQuiet
+    $quiet = $quiet -OR (Get-IsQuiet)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     if (-not $quiet) {
         $reportProgress = {

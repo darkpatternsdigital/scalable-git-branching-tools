@@ -52,6 +52,10 @@ A branch's dependencies ("upstreams") are committed to the repository itself, on
 
 Errors go through a diagnostics list (`utils/framework/diagnostic-framework.psm1`: `Add-ErrorDiagnostic`, `Assert-Diagnostics`) rather than throwing. `Assert-Diagnostics` exits the process. Tests call `Register-Framework -throwInsteadOfExit` so it throws instead, and check `$fw.assertDiagnosticOutput`.
 
+## Code comments
+
+Don't write comments that describe what the next few lines, the function or the file do, or why they do it; the code and its names already say that. Add a comment only when a reader would otherwise likely change the code wrongly, such as a warning not to rename git's own `--set-upstream-to`.
+
 ## Testing conventions
 
 - Every module `X.psm1` has `X.tests.ps1` beside it. Most also have `X.mocks.psm1`, which exports `Initialize-*` helpers that set up Pester mocks for that module and return them so tests can check them with `Invoke-VerifyMock $mocks -Times 1`.
