@@ -34,7 +34,6 @@ $migrations = @(
 
             Write-Host "git-tools moved from 'main' to 'line/v0'; switching this install to track $remote/line/v0."
             Invoke-ProcessLogs "git fetch $remote line/v0" { git fetch $remote line/v0 }
-            # Each failure shows git's reason, since migrations report failures by throwing.
             if ($Global:LASTEXITCODE -ne 0) { Show-ProcessLogs; throw "Could not fetch line/v0 from $remote" }
             Invoke-ProcessLogs "git branch -m main line/v0" -quiet { git branch -m main line/v0 }
             if ($Global:LASTEXITCODE -ne 0) { Show-ProcessLogs; throw "Could not rename main to line/v0" }

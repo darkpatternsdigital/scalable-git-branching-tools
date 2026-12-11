@@ -26,7 +26,6 @@ try {
                     git checkout $sourceBranch
                 }
                 if ($Global:LASTEXITCODE -ne 0) {
-                    # Show git's reason; this script reports failures by throwing.
                     Show-ProcessLogs
                     throw "Could not switch to $sourceBranch"
                 }

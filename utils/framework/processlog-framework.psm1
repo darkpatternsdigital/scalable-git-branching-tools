@@ -37,8 +37,6 @@ function Invoke-ProcessLogs {
         [Parameter()] $beginThreshold = 0.5
     )
     $state = @{ isRunning = $true; hasOutput = $false; quiet = $quiet }
-    # A quiet call skips the progress job entirely; starting a thread job costs
-    # more than most quick local git calls take.
     $quiet = $quiet -OR (Get-IsQuiet)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     if (-not $quiet) {

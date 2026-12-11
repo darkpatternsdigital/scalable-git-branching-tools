@@ -13,7 +13,6 @@ Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
 
 $oldConfig = Get-Configuration
 
-# Sets a tool setting; on failure, shows git's reason and stops.
 function Set-ToolSetting([string] $key, [string] $value) {
     Invoke-ProcessLogs "git config $key $value" -quiet { git config $key $value }
     if ($LASTEXITCODE -ne 0) {
