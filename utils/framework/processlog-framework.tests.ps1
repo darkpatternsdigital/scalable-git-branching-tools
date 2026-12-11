@@ -78,6 +78,17 @@ Describe 'processlog-framework' {
         $logs.Count | Should -Be 1
     }
     
+    It 'records the exit code' {
+        Invoke-ProcessLogs 'failing call' { $global:LASTEXITCODE = 128 }
+        (Get-ProcessLogs)[0].exitCode | Should -Be 128
+    }
+
+    It 'records exit code 0 when the previous call failed' {
+        $global:LASTEXITCODE = 1
+        Invoke-ProcessLogs 'call without a native command' { }
+        (Get-ProcessLogs)[0].exitCode | Should -Be 0
+    }
+
     # Skipping because the "Working on 'sleep'..." cannot be mocked
     It 'can run for a while without logs' -Skip {
         Mock -ModuleName 'processlog-framework' -CommandName 'Get-IsQuiet' { return $false }
