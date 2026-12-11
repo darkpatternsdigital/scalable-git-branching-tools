@@ -12,8 +12,11 @@ function Write-ProcessLogs {
     PROCESS
     {
         # https://stackoverflow.com/a/71444848/195653 - can get ErrorRecord and many other types
-        if ($inputLog -is [string] -AND $allowSuccessOutput) {
-            return $inputLog
+        if ($inputLog -is [string]) {
+            $next.stdout.Add($inputLog) *> $null
+            if ($allowSuccessOutput) { return $inputLog }
+        } elseif ($inputLog -is [System.Management.Automation.ErrorRecord]) {
+            $next.stderr.Add($inputLog.ToString()) *> $null
         }
         $next.logs.Add($inputLog) *>$nil
     }
@@ -52,6 +55,8 @@ function Invoke-ProcessLogs {
         exitCode = 0
         workingDirectory = (Get-Location).ProviderPath
         duration = [TimeSpan]::Zero
+        stdout = [System.Collections.Generic.List[string]]::new()
+        stderr = [System.Collections.Generic.List[string]]::new()
     }
     $processLogs.Add($next) *> $null
     $tempErrorActionPreference = $global:ErrorActionPreference

@@ -105,6 +105,17 @@ Describe 'processlog-framework' {
         (Get-ProcessLogs)[0].workingDirectory | Should -Be (Get-Item $TestDrive).FullName
     }
 
+    It 'records stdout, including output returned to the caller' {
+        $output = Invoke-ProcessLogs 'call' { 'first'; 'second' } -allowSuccessOutput
+        $output | Should -Be @('first', 'second')
+        (Get-ProcessLogs)[0].stdout | Should -Be @('first', 'second')
+    }
+
+    It 'records stderr' {
+        Invoke-ProcessLogs 'call' { Write-Error 'fatal: not a git repository' }
+        (Get-ProcessLogs)[0].stderr | Should -Be @('fatal: not a git repository')
+    }
+
     # Skipping because the "Working on 'sleep'..." cannot be mocked
     It 'can run for a while without logs' -Skip {
         Mock -ModuleName 'processlog-framework' -CommandName 'Get-IsQuiet' { return $false }
