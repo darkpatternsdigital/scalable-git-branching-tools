@@ -50,6 +50,8 @@ function Invoke-ProcessLogs {
         name = $processDescription
         logs = New-Object -TypeName 'System.Collections.ArrayList'
         exitCode = 0
+        workingDirectory = (Get-Location).ProviderPath
+        duration = [TimeSpan]::Zero
     }
     $processLogs.Add($next) *> $null
     $tempErrorActionPreference = $global:ErrorActionPreference
@@ -63,6 +65,7 @@ function Invoke-ProcessLogs {
         $global:ErrorActionPreference = $tempErrorActionPreference
         $state.isRunning = $false
         $timer.Stop()
+        $next.duration = $timer.Elapsed
         if ($null -ne $job -AND $job.jobstateinfo.state -ne 'Completed') {
             Stop-Job $job *>$null
             Remove-Job $job -Force

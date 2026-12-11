@@ -89,6 +89,22 @@ Describe 'processlog-framework' {
         (Get-ProcessLogs)[0].exitCode | Should -Be 0
     }
 
+    It 'records how long the call took' {
+        Invoke-ProcessLogs 'slow call' { Start-Sleep -Milliseconds 50 } -quiet
+        (Get-ProcessLogs)[0].duration | Should -BeOfType TimeSpan
+        (Get-ProcessLogs)[0].duration.TotalMilliseconds | Should -BeGreaterOrEqual 50
+    }
+
+    It 'records the working directory' {
+        Push-Location $TestDrive
+        try {
+            Invoke-ProcessLogs 'call' { } -quiet
+        } finally {
+            Pop-Location
+        }
+        (Get-ProcessLogs)[0].workingDirectory | Should -Be (Get-Item $TestDrive).FullName
+    }
+
     # Skipping because the "Working on 'sleep'..." cannot be mocked
     It 'can run for a while without logs' -Skip {
         Mock -ModuleName 'processlog-framework' -CommandName 'Get-IsQuiet' { return $false }
