@@ -78,6 +78,10 @@ The next `git tool-update` switches them to `line/v0` automatically.
 
 [`git release`](./docs/release.md) - Releases and cleans up branches
 
+### Logs
+
+Each command writes a log of every git call it made, with its exit code, output and duration, to `.git/scaled-git/logs/` in your repository (in the main repository when you work in a worktree). Outside a repository, logs go to `scaled-git/logs` in your temp folder. The 20 newest logs are kept. Credentials in URLs and `Authorization` headers are removed, but check a log before you share it.
+
 ## Development
 
 ### Tests
