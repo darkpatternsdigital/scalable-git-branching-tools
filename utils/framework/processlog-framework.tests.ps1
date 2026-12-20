@@ -78,6 +78,44 @@ Describe 'processlog-framework' {
         $logs.Count | Should -Be 1
     }
     
+    It 'records the exit code' {
+        Invoke-ProcessLogs 'failing call' { $global:LASTEXITCODE = 128 }
+        (Get-ProcessLogs)[0].exitCode | Should -Be 128
+    }
+
+    It 'records exit code 0 when the previous call failed' {
+        $global:LASTEXITCODE = 1
+        Invoke-ProcessLogs 'call without a native command' { }
+        (Get-ProcessLogs)[0].exitCode | Should -Be 0
+    }
+
+    It 'records how long the call took' {
+        Invoke-ProcessLogs 'slow call' { Start-Sleep -Milliseconds 50 } -quiet
+        (Get-ProcessLogs)[0].duration | Should -BeOfType TimeSpan
+        (Get-ProcessLogs)[0].duration.TotalMilliseconds | Should -BeGreaterOrEqual 50
+    }
+
+    It 'records the working directory' {
+        Push-Location $TestDrive
+        try {
+            Invoke-ProcessLogs 'call' { } -quiet
+        } finally {
+            Pop-Location
+        }
+        (Get-ProcessLogs)[0].workingDirectory | Should -Be (Get-Item $TestDrive).FullName
+    }
+
+    It 'records stdout, including output returned to the caller' {
+        $output = Invoke-ProcessLogs 'call' { 'first'; 'second' } -allowSuccessOutput
+        $output | Should -Be @('first', 'second')
+        (Get-ProcessLogs)[0].stdout | Should -Be @('first', 'second')
+    }
+
+    It 'records stderr' {
+        Invoke-ProcessLogs 'call' { Write-Error 'fatal: not a git repository' }
+        (Get-ProcessLogs)[0].stderr | Should -Be @('fatal: not a git repository')
+    }
+
     # Skipping because the "Working on 'sleep'..." cannot be mocked
     It 'can run for a while without logs' -Skip {
         Mock -ModuleName 'processlog-framework' -CommandName 'Get-IsQuiet' { return $false }

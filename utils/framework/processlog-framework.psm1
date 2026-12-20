@@ -4,23 +4,19 @@ $processLogs = New-Object -TypeName 'System.Collections.ArrayList'
 function Write-ProcessLogs {
     [OutputType([string])]
     Param (
-        [Parameter(Mandatory)][string]$processDescription,
+        [Parameter(Mandatory)][hashtable]$next,
         [Parameter(Mandatory, ValueFromPipeline = $true)][AllowNull()][object]$inputLog,
         [Switch] $allowSuccessOutput
     )
 
-    BEGIN {
-        $next = @{
-            name = $processDescription
-            logs = New-Object -TypeName 'System.Collections.ArrayList'
-        }
-        $processLogs.Add($next) *> $null
-    }
     PROCESS
     {
         # https://stackoverflow.com/a/71444848/195653 - can get ErrorRecord and many other types
-        if ($inputLog -is [string] -AND $allowSuccessOutput) {
-            return $inputLog
+        if ($inputLog -is [string]) {
+            $next.stdout.Add($inputLog) *> $null
+            if ($allowSuccessOutput) { return $inputLog }
+        } elseif ($inputLog -is [System.Management.Automation.ErrorRecord]) {
+            $next.stderr.Add($inputLog.ToString()) *> $null
         }
         $next.logs.Add($inputLog) *>$nil
     }
@@ -53,15 +49,28 @@ function Invoke-ProcessLogs {
     } else {
         $job = $null
     }
+    $next = @{
+        name = $processDescription
+        logs = New-Object -TypeName 'System.Collections.ArrayList'
+        exitCode = 0
+        workingDirectory = (Get-Location).ProviderPath
+        duration = [TimeSpan]::Zero
+        stdout = [System.Collections.Generic.List[string]]::new()
+        stderr = [System.Collections.Generic.List[string]]::new()
+    }
+    $processLogs.Add($next) *> $null
     $tempErrorActionPreference = $global:ErrorActionPreference
     try {
         # Since we want to capture error output inside this, don't just stop...
         $global:ErrorActionPreference = 'Continue'
-        & $process *>&1 | Write-ProcessLogs $processDescription -allowSuccessOutput:$allowSuccessOutput
+        $global:LASTEXITCODE = 0
+        & $process *>&1 | Write-ProcessLogs -next $next -allowSuccessOutput:$allowSuccessOutput
+        $next.exitCode = $global:LASTEXITCODE
     } finally {
         $global:ErrorActionPreference = $tempErrorActionPreference
         $state.isRunning = $false
         $timer.Stop()
+        $next.duration = $timer.Elapsed
         if ($null -ne $job -AND $job.jobstateinfo.state -ne 'Completed') {
             Stop-Job $job *>$null
             Remove-Job $job -Force
