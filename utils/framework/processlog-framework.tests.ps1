@@ -164,6 +164,14 @@ Describe 'processlog-framework' {
             Get-CommandLogPath | Should -BeNullOrEmpty
         }
 
+        It 'ends the file with the error that stopped the command' {
+            try { throw 'nope not a valid remote' } catch { $err = $_ }
+
+            Stop-CommandLog -failed -errorRecord $err
+
+            Get-Content $logPath | Select-Object -Last 3 | Should -Be @('ERR:  nope not a valid remote', '', 'Result: failed')
+        }
+
         It 'ends the file with the result' {
             Stop-CommandLog -failed
 

@@ -122,7 +122,10 @@ function Write-CommandLog([AllowNull()][AllowEmptyCollection()][string[]] $lines
     }
 }
 
-function Stop-CommandLog([switch] $failed) {
+function Stop-CommandLog([switch] $failed, [System.Management.Automation.ErrorRecord] $errorRecord) {
+    if ($null -ne $errorRecord) {
+        Write-CommandLog "ERR:  $($errorRecord.Exception.Message)"
+    }
     Write-CommandLog @('', "Result: $($failed ? 'failed' : 'succeeded')")
     $script:commandLogPath = $null
 }
