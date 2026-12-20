@@ -83,14 +83,16 @@ Describe 'commandlog-framework' {
 
     It 'warns and continues without a log when the folder cannot be created' {
         Initialize-CommandLogGit '.git'
-        Mock -ModuleName 'commandlog-framework' -CommandName 'Write-Warning' { }
+        $warnings = [System.Collections.Generic.List[string]]::new()
+        Mock -ModuleName 'commandlog-framework' -CommandName 'Write-Warning' { $warnings.Add($Message) }.GetNewClosure()
+        Mock -ModuleName 'processlog-framework' -CommandName 'Write-Warning' { $warnings.Add($Message) }.GetNewClosure()
         Set-Content -Path (Join-Path $repo '.git') -Value 'a file, not a folder'
 
         $path = Start-CommandLog '/tools/git-new.ps1'
 
         $path | Should -BeNullOrEmpty
         Get-CommandLogPath | Should -BeNullOrEmpty
-        Should -Invoke -ModuleName 'commandlog-framework' -CommandName 'Write-Warning' -Times 1 -Exactly
+        $warnings.Count | Should -Be 1
     }
 
     It 'writes to the temp folder outside a repository' {

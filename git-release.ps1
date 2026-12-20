@@ -17,6 +17,9 @@ Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/actions.psm1"
 
+Start-CommandLog $PSCommandPath $PSBoundParameters | Out-Null
+trap { Stop-CommandLog -failed -errorRecord $_; break }
+
 [string[]] $preserve = Expand-StringArray $preserve
 
 $diagnostics = New-Diagnostics
@@ -162,3 +165,5 @@ Invoke-FinalizeAction @commonParams @{
     }
 }
 Assert-Diagnostics $diagnostics
+
+Stop-CommandLog

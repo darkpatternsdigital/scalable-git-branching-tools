@@ -10,6 +10,9 @@ Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/actions.psm1"
 
+Start-CommandLog $PSCommandPath $PSBoundParameters | Out-Null
+trap { Stop-CommandLog -failed -errorRecord $_; break }
+
 $diagnostics = New-Diagnostics
 $config = Get-Configuration
 if (-not $noFetch) {
@@ -75,3 +78,5 @@ if ($resultDependencies.Count -ne 0) {
     }
     Assert-Diagnostics $diagnostics
 }
+
+Stop-CommandLog

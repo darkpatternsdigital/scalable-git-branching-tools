@@ -1,4 +1,5 @@
 Import-Module -Scope Local "$PSScriptRoot/framework.psm1"
+Import-Module -Scope Local "$PSScriptRoot/framework/commandlog-framework.mocks.psm1"
 Import-Module -Scope Local "$PSScriptRoot/framework/diagnostic-framework.mocks.psm1"
 Import-Module -Scope Local "$PSScriptRoot/framework/processlog-framework.mocks.psm1"
 Import-Module -Scope Local "$PSScriptRoot/git/Invoke-WriteBlob.mocks.psm1"
@@ -14,6 +15,7 @@ function Register-Framework {
     Register-ProcessLog
     $diag = New-Diagnostics
     Mock -CommandName New-Diagnostics -MockWith { $diag }
+    Lock-CommandLog
     
     $diagnostics = Register-Diagnostics -throwInsteadOfExit
     return @{
@@ -35,4 +37,4 @@ Export-ModuleMember -Function New-Diagnostics, Add-ErrorDiagnostic, Add-ErrorExc
     , Invoke-ProcessLogs `
     , Register-Framework, Invoke-FlushAssertDiagnostic `
     , New-Diagnostics, Register-Diagnostics, Get-DiagnosticStrings `
-    , Clear-ProcessLogs, Get-ProcessLogs
+    , Clear-ProcessLogs, Get-ProcessLogs, Lock-CommandLog

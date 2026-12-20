@@ -53,11 +53,16 @@ function Remove-OldCommandLogs([string] $directory) {
         Remove-Item -Force
 }
 
+function Get-IsCommandLogEnabled {
+    return $true
+}
+
 function Start-CommandLog(
     [Parameter(Mandatory)][string] $scriptPath,
     [Parameter()][System.Collections.IDictionary] $parameters = @{}
 ) {
     Set-CommandLogPath $null
+    if (-not (Get-IsCommandLogEnabled)) { return $null }
     $ErrorActionPreference = 'Stop'
     try {
         $commandName = [IO.Path]::GetFileNameWithoutExtension($scriptPath) -replace '^git-', ''
@@ -68,6 +73,7 @@ function Start-CommandLog(
         $path = [IO.Path]::Combine($directory, "$($startedAt.ToString('yyyyMMddTHHmmss.fffZ', [cultureinfo]::InvariantCulture))-$commandName.log")
         Set-CommandLogPath $path
         Write-CommandLog $header
+        if ($null -eq (Get-CommandLogPath)) { return $null }
         Remove-OldCommandLogs $directory
         return Get-CommandLogPath
     } catch {

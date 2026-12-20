@@ -14,4 +14,8 @@ function Initialize-CommandLogGit([AllowNull()][string] $gitCommonDir) {
     Invoke-MockGitModule -ModuleName 'commandlog-framework' -gitCli '--version' -MockWith 'git version 2.47.0'
 }
 
-Export-ModuleMember -Function Initialize-CommandLogGit
+function Lock-CommandLog {
+    Mock -ModuleName commandlog-framework -CommandName Get-IsCommandLogEnabled { return $false }
+}
+
+Export-ModuleMember -Function Initialize-CommandLogGit, Lock-CommandLog

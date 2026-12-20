@@ -10,9 +10,15 @@ Param(
 Import-Module -Scope Local "$PSScriptRoot/utils/input.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/scripting.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
+Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
+
+Start-CommandLog $PSCommandPath $PSBoundParameters | Out-Null
+trap { Stop-CommandLog -failed -errorRecord $_; break }
 
 Invoke-JsonScript -scriptPath "$PSScriptRoot/git-add-deps.json" -params @{
     target = ($target ? $target : (Get-CurrentBranch ?? ''));
     dependencyBranches = Expand-StringArray $dependencyBranches;
     comment = $comment ?? '';
 } -dryRun:$dryRun
+
+Stop-CommandLog
