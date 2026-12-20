@@ -85,8 +85,10 @@ function Assert-Diagnostics(
                 }
             }
             Write-Host $diagnostic.message
+            Write-CommandLog "$($diagnostic.level -eq 'error' ? 'ERR:  ' : 'WARN: ')$($diagnostic.message)"
         }
         if ($shouldExit) {
+            Stop-CommandLog -failed
             Exit-DueToAssert
         } else {
             $diagnostics.Clear()
