@@ -1,5 +1,7 @@
+Import-Module -Scope Local "$PSScriptRoot/../core/ConvertTo-RedactedText.psm1"
 
 $processLogs = New-Object -TypeName 'System.Collections.ArrayList'
+$commandLogPath = $null
 
 function Write-ProcessLogs {
     [OutputType([string])]
@@ -78,7 +80,51 @@ function Invoke-ProcessLogs {
         if ($state.hasOutput) {
             Write-Host "End '$processDescription'. ($([math]::Round($timer.Elapsed.TotalSeconds, 1))s)"
         }
+        Write-CommandLog (Format-ProcessLogEntry $next)
     }
+}
+
+function Format-ProcessLogEntry([hashtable] $entry) {
+    "--- $($entry.name)"
+    "directory: $($entry.workingDirectory)"
+    "exit code: $($entry.exitCode) ($($entry.duration.TotalSeconds.ToString('0.000', [cultureinfo]::InvariantCulture))s)"
+    if ($entry.stdout.Count -gt 0) {
+        'stdout:'
+        $entry.stdout | ForEach-Object { "    $_" }
+    }
+    if ($entry.stderr.Count -gt 0) {
+        'stderr:'
+        $entry.stderr | ForEach-Object { "    $_" }
+    }
+    $other = @($entry.logs | Where-Object { $_ -isnot [string] -and $_ -isnot [System.Management.Automation.ErrorRecord] })
+    if ($other.Count -gt 0) {
+        'other output:'
+        $other | ForEach-Object { "    $_" }
+    }
+}
+
+function Set-CommandLogPath([AllowNull()][AllowEmptyString()][string] $path) {
+    $script:commandLogPath = [string]::IsNullOrEmpty($path) ? $null : $path
+}
+
+function Get-CommandLogPath {
+    return $script:commandLogPath
+}
+
+function Write-CommandLog([AllowNull()][AllowEmptyCollection()][string[]] $lines) {
+    if ($null -eq $script:commandLogPath) { return }
+    try {
+        $text = ($lines | ForEach-Object { "$(ConvertTo-RedactedText $_)`n" }) -join ''
+        [System.IO.File]::AppendAllText($script:commandLogPath, $text)
+    } catch {
+        Write-Warning "Could not write the command log to $($script:commandLogPath): $($_.Exception.Message)"
+        $script:commandLogPath = $null
+    }
+}
+
+function Stop-CommandLog([switch] $failed) {
+    Write-CommandLog @('', "Result: $($failed ? 'failed' : 'succeeded')")
+    $script:commandLogPath = $null
 }
 
 function Get-IsQuiet {
@@ -102,4 +148,5 @@ function Show-ProcessLogs {
     }
 }
 
-Export-ModuleMember -Function Clear-ProcessLogs, Get-ProcessLogs, Invoke-ProcessLogs, Show-ProcessLogs
+Export-ModuleMember -Function Clear-ProcessLogs, Get-ProcessLogs, Invoke-ProcessLogs, Show-ProcessLogs `
+    , Set-CommandLogPath, Get-CommandLogPath, Write-CommandLog, Stop-CommandLog
