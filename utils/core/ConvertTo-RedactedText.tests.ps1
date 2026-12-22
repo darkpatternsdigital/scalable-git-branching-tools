@@ -12,6 +12,10 @@ Describe 'ConvertTo-RedactedText' {
         ConvertTo-RedactedText 'remote: https://token@example.com/repo' | Should -Be 'remote: https://***@example.com/repo'
     }
 
+    It 'removes a password that contains an @ from a URL' {
+        ConvertTo-RedactedText 'https://user:p@ss@example.com/repo' | Should -Be 'https://***@example.com/repo'
+    }
+
     It 'removes the value of an Authorization header' {
         ConvertTo-RedactedText 'git -c http.extraHeader=Authorization: Basic dXNlcjpwYXNz fetch' |
             Should -Be 'git -c http.extraHeader=Authorization: ***'

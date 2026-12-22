@@ -1,6 +1,6 @@
 function ConvertTo-RedactedText([AllowNull()][AllowEmptyString()][string] $text) {
     return $text `
-        -replace '(?<=://)[^/@\s]+@', '***@' `
+        -replace '(?<=://)[^/\s]+@', '***@' `
         -replace '(?im)(Authorization:\s*).*$', '$1***'
 }
 
