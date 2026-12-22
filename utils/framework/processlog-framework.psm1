@@ -111,11 +111,20 @@ function Get-CommandLogPath {
     return $script:commandLogPath
 }
 
+function ConvertTo-CommandLogText([AllowNull()][AllowEmptyCollection()][string[]] $lines) {
+    return ($lines | ForEach-Object { "$(ConvertTo-RedactedText $_)`n" }) -join ''
+}
+
+function New-CommandLogFile([Parameter(Mandatory)][string] $path, [string[]] $lines) {
+    $script:commandLogPath = $null
+    [System.IO.File]::WriteAllText($path, (ConvertTo-CommandLogText $lines))
+    $script:commandLogPath = $path
+}
+
 function Write-CommandLog([AllowNull()][AllowEmptyCollection()][string[]] $lines) {
     if ($null -eq $script:commandLogPath) { return }
     try {
-        $text = ($lines | ForEach-Object { "$(ConvertTo-RedactedText $_)`n" }) -join ''
-        [System.IO.File]::AppendAllText($script:commandLogPath, $text)
+        [System.IO.File]::AppendAllText($script:commandLogPath, (ConvertTo-CommandLogText $lines))
     } catch {
         Write-Warning "Could not write the command log to $($script:commandLogPath): $($_.Exception.Message)"
         $script:commandLogPath = $null
@@ -152,4 +161,4 @@ function Show-ProcessLogs {
 }
 
 Export-ModuleMember -Function Clear-ProcessLogs, Get-ProcessLogs, Invoke-ProcessLogs, Show-ProcessLogs `
-    , Set-CommandLogPath, Get-CommandLogPath, Write-CommandLog, Stop-CommandLog
+    , Set-CommandLogPath, Get-CommandLogPath, New-CommandLogFile, Write-CommandLog, Stop-CommandLog

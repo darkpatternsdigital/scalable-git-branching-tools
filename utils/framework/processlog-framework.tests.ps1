@@ -180,6 +180,23 @@ Describe 'processlog-framework' {
         }
     }
 
+    It 'starts a command log file with redacted lines' {
+        $path = Join-Path $TestDrive 'new.log'
+        try {
+            New-CommandLogFile $path @('Command: git new', 'url: https://user:token@example.com')
+
+            Get-CommandLogPath | Should -Be $path
+            Get-Content $path | Should -Be @('Command: git new', 'url: https://***@example.com')
+        } finally {
+            Set-CommandLogPath $null
+        }
+    }
+
+    It 'throws and keeps no command log path when the file cannot be created' {
+        { New-CommandLogFile (Join-Path $TestDrive 'missing-folder/new.log') @('Command: git new') } | Should -Throw
+        Get-CommandLogPath | Should -BeNullOrEmpty
+    }
+
     It 'writes no file without a command log path' {
         Set-CommandLogPath $null
         Invoke-ProcessLogs 'call' -quiet { }

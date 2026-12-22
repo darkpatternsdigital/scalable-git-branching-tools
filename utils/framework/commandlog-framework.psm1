@@ -71,11 +71,9 @@ function Start-CommandLog(
         $header = Get-CommandLogHeader $commandName $parameters $startedAt
         New-Item -ItemType Directory -Force $directory | Out-Null
         $path = [IO.Path]::Combine($directory, "$($startedAt.ToString('yyyyMMddTHHmmss.fffZ', [cultureinfo]::InvariantCulture))-$commandName.log")
-        Set-CommandLogPath $path
-        Write-CommandLog $header
-        if ($null -eq (Get-CommandLogPath)) { return $null }
+        New-CommandLogFile $path $header
         Remove-OldCommandLogs $directory
-        return Get-CommandLogPath
+        return $path
     } catch {
         Write-Warning "Could not start the command log: $($_.Exception.Message)"
         Set-CommandLogPath $null
