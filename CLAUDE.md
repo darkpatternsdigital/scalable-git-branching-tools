@@ -50,7 +50,7 @@ A branch's dependencies ("upstreams") are committed to the repository itself, on
 
 ### Command log
 
-Each command script starts with `Start-CommandLog $PSCommandPath $PSBoundParameters` and `trap { Stop-CommandLog -failed -errorRecord $_; break }`, and ends with `Stop-CommandLog`. A new command script needs all three, or it writes no log or never records its result. Logs go to `<git common dir>/scaled-git/logs/` (`utils/framework/commandlog-framework.psm1`). Unit tests turn the log off: `Register-Framework` does it; a test that doesn't call it calls `Lock-CommandLog`.
+Each command script starts with `Start-CommandLog $PSCommandPath $PSBoundParameters` and `trap { Stop-CommandLog -failed -errorRecord $_; break }`, and ends with `Stop-CommandLog`. A new command script needs all three, or it writes no log or never records its result. Logs go to `<git common dir>/scaled-git/logs/`. `utils/framework/commandlog-framework.psm1` creates the file and its header; `utils/framework/processlog-framework.psm1` holds the open file and appends each git call and the result. Unit tests turn the log off: `Register-Framework` does it; a test that doesn't call it calls `Lock-CommandLog`.
 
 ### Errors
 
