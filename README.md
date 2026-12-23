@@ -82,6 +82,8 @@ The next `git tool-update` switches them to `line/v0` automatically.
 
 Each command writes a log of every git call it made, with its exit code, output and duration, to `.git/scaled-git/logs/` in your repository (in the main repository when you work in a worktree). Outside a repository, logs go to `scaled-git/logs` in your temp folder. The 20 newest logs are kept. Credentials in URLs and `Authorization` headers are removed, but check a log before you share it.
 
+When a command fails, it prints the errors and then `Full log: <path>`. To see each git call on the console as it runs, add `-Verbose` to any command, such as `git new feature/a -Verbose`.
+
 ## Development
 
 ### Tests
