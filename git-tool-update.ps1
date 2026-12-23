@@ -29,7 +29,6 @@ try {
                     git checkout $sourceBranch
                 }
                 if ($Global:LASTEXITCODE -ne 0) {
-                    Show-ProcessLogs
                     throw "Could not switch to $sourceBranch"
                 }
             } elseif ($currentBranch -eq $nil) {
@@ -42,7 +41,6 @@ try {
                 git pull --ff-only
             }
             if ($Global:LASTEXITCODE -ne 0) {
-                Show-ProcessLogs
                 throw "Could not pull latest for $($sourceBranch)"
             }
 

@@ -49,6 +49,24 @@ Describe 'command log files' -Tag 'Integration' {
         $content[-1] | Should -Be 'Result: failed'
     }
 
+    It 'shows the error and the log path, not the process log, when a command fails' {
+        $result = Invoke-GitAlias $repo new feature/a -d does-not-exist
+        $result.ExitCode | Should -Not -Be 0
+
+        $logPath = (Get-CommandLogs $repo)[0].FullName
+        $result.Output | Where-Object { $_ -like 'ERR:  *' } | Should -Not -BeNullOrEmpty
+        $result.Output[-1] | Should -Be "Full log: $logPath"
+        $result.Output | Where-Object { $_ -like 'Logs for *' } | Should -BeNullOrEmpty
+    }
+
+    It 'shows the log path when a command throws' {
+        $result = Invoke-GitAlias $repo tool-config -remote not-a-remote
+
+        $result.ExitCode | Should -Not -Be 0
+        $result.Output | Should -Contain "Full log: $((Get-CommandLogs $repo)[0].FullName)"
+        $result.Output | Where-Object { $_ -like 'Logs for *' } | Should -BeNullOrEmpty
+    }
+
     It 'writes the log to the main repository from a worktree' {
         (Invoke-GitAlias $repo new feature/a).ExitCode | Should -Be 0
         $worktree = Join-Path $repo.Root 'worktree'

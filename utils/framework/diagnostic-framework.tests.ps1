@@ -43,6 +43,19 @@ Describe 'diagnostic-framework' {
             Get-CommandLogPath | Should -BeNullOrEmpty
         }
 
+        It 'leaves the process logs in the file instead of the console' {
+            Invoke-ProcessLogs 'git status' -quiet { 'output' }
+            $diag = New-Diagnostics
+            Invoke-ProcessLogs 'git status' -quiet { 'output' }
+            Add-ErrorDiagnostic $diag 'Error 1'
+            $output = Register-Diagnostics -throwInsteadOfExit
+            { Assert-Diagnostics $diag } | Should -Throw
+
+            $output | Should -Be @('ERR:  Error 1')
+            Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Write-Host' -ParameterFilter { "$Object" -like 'Logs for*' } -Times 0 -Exactly
+            Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Write-Host' -ParameterFilter { $Object -eq "Full log: $logPath" } -Times 1 -Exactly
+        }
+
         It 'records warnings and keeps the file open when there is no error' {
             $diag = New-Diagnostics
             Add-WarningDiagnostic $diag 'Warning 1'

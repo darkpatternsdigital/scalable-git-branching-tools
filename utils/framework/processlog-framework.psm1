@@ -80,7 +80,8 @@ function Invoke-ProcessLogs {
         if ($state.hasOutput) {
             Write-Host "End '$processDescription'. ($([math]::Round($timer.Elapsed.TotalSeconds, 1))s)"
         }
-        Write-CommandLog (Format-ProcessLogEntry $next)
+        $entryLines = Format-ProcessLogEntry $next
+        Write-CommandLog $entryLines
     }
 }
 
@@ -136,6 +137,13 @@ function Stop-CommandLog([switch] $failed, [System.Management.Automation.ErrorRe
         Write-CommandLog "ERR:  $($errorRecord.Exception.Message)"
     }
     Write-CommandLog @('', "Result: $($failed ? 'failed' : 'succeeded')")
+    if ($failed) {
+        if ($null -ne $script:commandLogPath) {
+            Write-Host "Full log: $($script:commandLogPath)"
+        } else {
+            Show-ProcessLogs
+        }
+    }
     $script:commandLogPath = $null
 }
 
@@ -160,5 +168,5 @@ function Show-ProcessLogs {
     }
 }
 
-Export-ModuleMember -Function Clear-ProcessLogs, Get-ProcessLogs, Invoke-ProcessLogs, Show-ProcessLogs `
+Export-ModuleMember -Function Clear-ProcessLogs, Get-ProcessLogs, Invoke-ProcessLogs `
     , Set-CommandLogPath, Get-CommandLogPath, New-CommandLogFile, Write-CommandLog, Stop-CommandLog

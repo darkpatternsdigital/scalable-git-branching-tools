@@ -172,6 +172,21 @@ Describe 'processlog-framework' {
             Get-Content $logPath | Select-Object -Last 3 | Should -Be @('ERR:  nope not a valid remote', '', 'Result: failed')
         }
 
+        It 'points to the log file when the command fails' {
+            Stop-CommandLog -failed
+
+            Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Write-Host' -ParameterFilter { $Object -eq "Full log: $logPath" } -Times 1 -Exactly
+            Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Write-Host' -ParameterFilter { "$Object" -like 'Logs for*' } -Times 0 -Exactly
+        }
+
+        It 'prints nothing when the command succeeds' {
+            Invoke-ProcessLogs 'call' -quiet { 'output' }
+
+            Stop-CommandLog
+
+            Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Write-Host' -Times 0 -Exactly
+        }
+
         It 'ends the file with the result' {
             Stop-CommandLog -failed
 
@@ -195,6 +210,15 @@ Describe 'processlog-framework' {
     It 'throws and keeps no command log path when the file cannot be created' {
         { New-CommandLogFile (Join-Path $TestDrive 'missing-folder/new.log') @('Command: git new') } | Should -Throw
         Get-CommandLogPath | Should -BeNullOrEmpty
+    }
+
+    It 'shows the process logs when a failed command has no log file' {
+        Set-CommandLogPath $null
+        Invoke-ProcessLogs 'call' -quiet { 'output' }
+
+        Stop-CommandLog -failed
+
+        Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Write-Host' -ParameterFilter { $Object -eq "Logs for 'call':" } -Times 1 -Exactly
     }
 
     It 'writes no file without a command log path' {

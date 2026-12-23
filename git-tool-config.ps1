@@ -19,7 +19,6 @@ $oldConfig = Get-Configuration
 function Set-ToolSetting([string] $key, [string] $value) {
     Invoke-ProcessLogs "git config $key $value" -quiet { git config $key $value }
     if ($LASTEXITCODE -ne 0) {
-        Show-ProcessLogs
         throw "Could not set $key"
     }
 }
