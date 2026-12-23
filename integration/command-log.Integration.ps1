@@ -7,6 +7,15 @@ Describe 'command log files' -Tag 'Integration' {
             if (-not (Test-Path $logs)) { return @() }
             return @(Get-ChildItem $logs -Filter '*.log' | Sort-Object Name)
         }
+
+        # macOS prints the temp folder's real path (/private/var/...), so
+        # compare the file, not the path text.
+        function Assert-FullLogLine([string] $line, $repo) {
+            $line | Should -BeLike 'Full log: *'
+            $printed = $line.Substring('Full log: '.Length)
+            Test-Path $printed | Should -BeTrue
+            Split-Path $printed -Leaf | Should -Be (Get-CommandLogs $repo)[0].Name
+        }
     }
 
     BeforeEach {
@@ -53,9 +62,8 @@ Describe 'command log files' -Tag 'Integration' {
         $result = Invoke-GitAlias $repo new feature/a -d does-not-exist
         $result.ExitCode | Should -Not -Be 0
 
-        $logPath = (Get-CommandLogs $repo)[0].FullName
         $result.Output | Where-Object { $_ -like 'ERR:  *' } | Should -Not -BeNullOrEmpty
-        $result.Output[-1] | Should -Be "Full log: $logPath"
+        Assert-FullLogLine $result.Output[-1] $repo
         $result.Output | Where-Object { $_ -like 'Logs for *' } | Should -BeNullOrEmpty
     }
 
@@ -63,7 +71,7 @@ Describe 'command log files' -Tag 'Integration' {
         $result = Invoke-GitAlias $repo tool-config -remote not-a-remote
 
         $result.ExitCode | Should -Not -Be 0
-        $result.Output | Should -Contain "Full log: $((Get-CommandLogs $repo)[0].FullName)"
+        Assert-FullLogLine ($result.Output | Where-Object { $_ -like 'Full log: *' }) $repo
         $result.Output | Where-Object { $_ -like 'Logs for *' } | Should -BeNullOrEmpty
     }
 
