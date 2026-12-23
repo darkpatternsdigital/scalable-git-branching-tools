@@ -8,6 +8,9 @@ Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/git.psm1"
 
+Start-CommandLog $PSCommandPath $PSBoundParameters | Out-Null
+trap { Stop-CommandLog -failed -errorRecord $_; break }
+
 try {
     Push-Location $PSScriptRoot
     try {
@@ -58,3 +61,5 @@ try {
     . $PSScriptRoot/init.ps1
 } finally {
 }
+
+Stop-CommandLog

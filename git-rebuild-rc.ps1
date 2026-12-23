@@ -12,6 +12,10 @@ Param(
 
 Import-Module -Scope Local "$PSScriptRoot/utils/input.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/scripting.psm1"
+Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
+
+Start-CommandLog $PSCommandPath $PSBoundParameters | Out-Null
+trap { Stop-CommandLog -failed -errorRecord $_; break }
 
 Invoke-JsonScript -scriptPath "$PSScriptRoot/git-rebuild-rc.json" -params @{
     target = $target;
@@ -21,3 +25,5 @@ Invoke-JsonScript -scriptPath "$PSScriptRoot/git-rebuild-rc.json" -params @{
     allowNoDependencies = [boolean]$allowNoDependencies;
     comment = $comment ?? '';
 } -dryRun:$dryRun
+
+Stop-CommandLog

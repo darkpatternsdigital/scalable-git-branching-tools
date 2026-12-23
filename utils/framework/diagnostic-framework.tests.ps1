@@ -18,6 +18,42 @@ Describe 'diagnostic-framework' {
         }
     }
 
+    Context 'with a command log file' {
+        BeforeAll {
+            Import-Module -Scope Local "$PSScriptRoot/processlog-framework.psm1"
+        }
+
+        BeforeEach {
+            $logPath = Join-Path $TestDrive "$([Guid]::NewGuid().ToString('n')).log"
+            Set-CommandLogPath $logPath
+        }
+
+        AfterEach {
+            Set-CommandLogPath $null
+        }
+
+        It 'ends the file with the diagnostics and a failed result' {
+            $diag = New-Diagnostics
+            Add-WarningDiagnostic $diag 'Warning 1'
+            Add-ErrorDiagnostic $diag 'Error 1'
+            Register-Diagnostics -throwInsteadOfExit | Out-Null
+            { Assert-Diagnostics $diag } | Should -Throw
+
+            Get-Content $logPath | Select-Object -Last 4 | Should -Be @('WARN: Warning 1', 'ERR:  Error 1', '', 'Result: failed')
+            Get-CommandLogPath | Should -BeNullOrEmpty
+        }
+
+        It 'records warnings and keeps the file open when there is no error' {
+            $diag = New-Diagnostics
+            Add-WarningDiagnostic $diag 'Warning 1'
+            Register-Diagnostics -throwInsteadOfExit | Out-Null
+            Assert-Diagnostics $diag
+
+            Get-Content $logPath | Should -Be @('WARN: Warning 1')
+            Get-CommandLogPath | Should -Be $logPath
+        }
+    }
+
     Context 'when diagnostics are passed' {
         It 'records diagnostics' {
             $diag = New-Diagnostics

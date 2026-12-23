@@ -116,6 +116,93 @@ Describe 'processlog-framework' {
         (Get-ProcessLogs)[0].stderr | Should -Be @('fatal: not a git repository')
     }
 
+    Context 'with a command log file' {
+        BeforeEach {
+            $logPath = Join-Path $TestDrive 'command.log'
+            Set-CommandLogPath $logPath
+        }
+
+        AfterEach {
+            Set-CommandLogPath $null
+        }
+
+        It 'appends each call when it finishes' {
+            Push-Location $TestDrive
+            try {
+                Invoke-ProcessLogs 'git rev-parse HEAD' -quiet {
+                    'abc123'
+                    Write-Error 'warning: something'
+                    $global:LASTEXITCODE = 128
+                } -allowSuccessOutput | Out-Null
+            } finally {
+                Pop-Location
+            }
+
+            $log = Get-Content $logPath
+            $log[0] | Should -Be '--- git rev-parse HEAD'
+            $log[1] | Should -Be "directory: $((Get-Item $TestDrive).FullName)"
+            $log[2] | Should -Match '^exit code: 128 \(\d+\.\d\d\ds\)$'
+            $log[3..6] | Should -Be @('stdout:', '    abc123', 'stderr:', '    warning: something')
+        }
+
+        It 'redacts credentials' {
+            Invoke-ProcessLogs 'git fetch https://user:token@example.com/repo' -quiet {
+                Write-Error "fatal: unable to access 'https://user:token@example.com/repo/'"
+            }
+
+            Get-Content $logPath -Raw | Should -Not -Match 'token'
+        }
+
+        It 'stops writing and warns once when the file cannot be written' {
+            Mock -ModuleName 'processlog-framework' -CommandName 'Write-Warning' { }
+            Set-CommandLogPath (Join-Path $TestDrive 'missing-folder/command.log')
+
+            Invoke-ProcessLogs 'first' -quiet { }
+            Invoke-ProcessLogs 'second' -quiet { }
+
+            Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Write-Warning' -Times 1 -Exactly
+            Get-CommandLogPath | Should -BeNullOrEmpty
+        }
+
+        It 'ends the file with the error that stopped the command' {
+            try { throw 'nope not a valid remote' } catch { $err = $_ }
+
+            Stop-CommandLog -failed -errorRecord $err
+
+            Get-Content $logPath | Select-Object -Last 3 | Should -Be @('ERR:  nope not a valid remote', '', 'Result: failed')
+        }
+
+        It 'ends the file with the result' {
+            Stop-CommandLog -failed
+
+            (Get-Content $logPath)[-1] | Should -Be 'Result: failed'
+            Get-CommandLogPath | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'starts a command log file with redacted lines' {
+        $path = Join-Path $TestDrive 'new.log'
+        try {
+            New-CommandLogFile $path @('Command: git new', 'url: https://user:token@example.com')
+
+            Get-CommandLogPath | Should -Be $path
+            Get-Content $path | Should -Be @('Command: git new', 'url: https://***@example.com')
+        } finally {
+            Set-CommandLogPath $null
+        }
+    }
+
+    It 'throws and keeps no command log path when the file cannot be created' {
+        { New-CommandLogFile (Join-Path $TestDrive 'missing-folder/new.log') @('Command: git new') } | Should -Throw
+        Get-CommandLogPath | Should -BeNullOrEmpty
+    }
+
+    It 'writes no file without a command log path' {
+        Set-CommandLogPath $null
+        Invoke-ProcessLogs 'call' -quiet { }
+        Get-CommandLogPath | Should -BeNullOrEmpty
+    }
+
     # Skipping because the "Working on 'sleep'..." cannot be mocked
     It 'can run for a while without logs' -Skip {
         Mock -ModuleName 'processlog-framework' -CommandName 'Get-IsQuiet' { return $false }

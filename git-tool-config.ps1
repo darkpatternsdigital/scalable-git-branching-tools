@@ -11,6 +11,9 @@ Param(
 Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
 
+Start-CommandLog $PSCommandPath $PSBoundParameters | Out-Null
+trap { Stop-CommandLog -failed -errorRecord $_; break }
+
 $oldConfig = Get-Configuration
 
 function Set-ToolSetting([string] $key, [string] $value) {
@@ -63,3 +66,5 @@ if ($disableAtomicPush) {
 	Set-ToolSetting scaled-git.atomicPushEnabled false
 	Write-Host "Disabling atomic push"
 }
+
+Stop-CommandLog

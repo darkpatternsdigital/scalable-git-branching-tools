@@ -48,6 +48,10 @@ JSON string values are PowerShell expressions evaluated by `utils/scripting/Conv
 
 A branch's dependencies ("upstreams") are committed to the repository itself, on a dedicated branch (default `$dependencies`, set by `scaled-git.dependencyBranch`). Other per-clone config lives under `git config scaled-git.*`: `remote`, `defaultServiceLine`, `atomicPushEnabled`. `utils/query-state/Configuration.psm1` reads it.
 
+### Command log
+
+Each command script starts with `Start-CommandLog $PSCommandPath $PSBoundParameters` and `trap { Stop-CommandLog -failed -errorRecord $_; break }`, and ends with `Stop-CommandLog`. A new command script needs all three, or it writes no log or never records its result. Logs go to `<git common dir>/scaled-git/logs/`. `utils/framework/commandlog-framework.psm1` creates the file and its header; `utils/framework/processlog-framework.psm1` holds the open file and appends each git call and the result. Unit tests turn the log off: `Register-Framework` does it; a test that doesn't call it calls `Lock-CommandLog`.
+
 ### Errors
 
 Errors go through a diagnostics list (`utils/framework/diagnostic-framework.psm1`: `Add-ErrorDiagnostic`, `Assert-Diagnostics`) rather than throwing. `Assert-Diagnostics` exits the process. Tests call `Register-Framework -throwInsteadOfExit` so it throws instead, and check `$fw.assertDiagnosticOutput`.
