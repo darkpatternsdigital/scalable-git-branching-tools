@@ -31,7 +31,6 @@ function Add-Diagnostic(
         $diagnostics.Add($diagnostic) *> $null
     } else {
         if ($diagnostic.level -eq 'error') {
-            Show-ProcessLogs
             throw $diagnostic.message
         }
     }
@@ -69,10 +68,6 @@ function Assert-Diagnostics(
 ) {
     if ($null -ne $diagnostics) {
         $shouldExit = Get-HasErrorDiagnostic $diagnostics
-        if ($shouldExit) {
-            Show-ProcessLogs
-            Clear-ProcessLogs
-        }
         foreach ($diagnostic in $diagnostics) {
             if ($diagnostic.reported) { continue }
             $diagnostic.reported = $true

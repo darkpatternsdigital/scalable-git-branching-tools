@@ -29,6 +29,16 @@ Describe 'commandlog-framework' {
         Get-CommandLogPath | Should -Be $path
     }
 
+    It 'turns on verbose output for the command''s -Verbose' {
+        Initialize-CommandLogGit '.git'
+        Start-CommandLog '/tools/git-new.ps1' @{ branchName = 'feature/a'; Verbose = [switch]$true } 4>$null | Out-Null
+
+        $records = Invoke-ProcessLogs 'git status' -quiet { 'clean' } 4>&1
+        Stop-CommandLog
+
+        @($records | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }).Count | Should -Be 1
+    }
+
     It 'uses an absolute git common dir as given, as from a worktree' {
         $commonDir = Join-Path $TestDrive 'main-clone/.git'
         Initialize-CommandLogGit $commonDir

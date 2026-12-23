@@ -62,6 +62,7 @@ function Start-CommandLog(
     [Parameter()][System.Collections.IDictionary] $parameters = @{}
 ) {
     Set-CommandLogPath $null
+    Set-ProcessLogVerbose ([bool]$parameters['Verbose'])
     if (-not (Get-IsCommandLogEnabled)) { return $null }
     $ErrorActionPreference = 'Stop'
     try {

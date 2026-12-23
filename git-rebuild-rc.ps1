@@ -1,5 +1,6 @@
 #!/usr/bin/env pwsh
 
+[CmdletBinding()]
 Param(
     [Parameter(Mandatory)][string] $target,
     [Parameter()][Alias('add')][Alias('addDependency')][Alias('dependencyBranches')][String[]] $with,
@@ -9,6 +10,9 @@ Param(
     [switch] $allowNoDependencies,
     [switch] $dryRun
 )
+
+# -Verbose is read from $PSBoundParameters by Start-CommandLog; this keeps PowerShell's own module loading messages off the console.
+$VerbosePreference = 'SilentlyContinue'
 
 Import-Module -Scope Local "$PSScriptRoot/utils/input.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/scripting.psm1"

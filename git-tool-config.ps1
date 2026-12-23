@@ -1,5 +1,6 @@
 #!/usr/bin/env pwsh
 
+[CmdletBinding()]
 Param(
     [Parameter()][String] $remote,
     [Parameter()][String] $dependencyBranch,
@@ -7,6 +8,9 @@ Param(
 	[Switch] $enableAtomicPush,
 	[Switch] $disableAtomicPush
 )
+
+# -Verbose is read from $PSBoundParameters by Start-CommandLog; this keeps PowerShell's own module loading messages off the console.
+$VerbosePreference = 'SilentlyContinue'
 
 Import-Module -Scope Local "$PSScriptRoot/utils/framework.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/query-state.psm1"
@@ -19,7 +23,6 @@ $oldConfig = Get-Configuration
 function Set-ToolSetting([string] $key, [string] $value) {
     Invoke-ProcessLogs "git config $key $value" -quiet { git config $key $value }
     if ($LASTEXITCODE -ne 0) {
-        Show-ProcessLogs
         throw "Could not set $key"
     }
 }
