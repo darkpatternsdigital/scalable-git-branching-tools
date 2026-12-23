@@ -221,6 +221,36 @@ Describe 'processlog-framework' {
         Should -Invoke -ModuleName 'processlog-framework' -CommandName 'Write-Host' -ParameterFilter { $Object -eq "Logs for 'call':" } -Times 1 -Exactly
     }
 
+    It 'writes each call to the verbose stream when verbose output is on' {
+        Set-ProcessLogVerbose $true
+        try {
+            $records = Invoke-ProcessLogs 'git status' -quiet { 'clean' } 4>&1
+        } finally {
+            Set-ProcessLogVerbose $false
+        }
+
+        $verbose = @($records | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] })
+        $verbose.Count | Should -Be 1
+        $verbose[0].Message -split "`n" | Select-Object -First 1 | Should -Be '--- git status'
+        $verbose[0].Message | Should -Match 'exit code: 0'
+        $verbose[0].Message | Should -Match '    clean'
+    }
+
+    It 'writes nothing to the verbose stream by default' {
+        $records = Invoke-ProcessLogs 'git status' -quiet { 'clean' } 4>&1
+
+        @($records | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }).Count | Should -Be 0
+    }
+
+    It 'turns verbose output off when the command ends' {
+        Set-ProcessLogVerbose $true
+        Stop-CommandLog
+
+        $records = Invoke-ProcessLogs 'git status' -quiet { 'clean' } 4>&1
+
+        @($records | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] }).Count | Should -Be 0
+    }
+
     It 'writes no file without a command log path' {
         Set-CommandLogPath $null
         Invoke-ProcessLogs 'call' -quiet { }

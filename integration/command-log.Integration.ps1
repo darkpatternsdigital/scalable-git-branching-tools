@@ -67,6 +67,21 @@ Describe 'command log files' -Tag 'Integration' {
         $result.Output | Where-Object { $_ -like 'Logs for *' } | Should -BeNullOrEmpty
     }
 
+    It 'writes each git call to the console with -Verbose' {
+        $result = Invoke-GitAlias $repo new feature/a -Verbose
+
+        $result.ExitCode | Should -Be 0
+        $result.Output | Where-Object { $_ -like '*--- git push *' } | Should -Not -BeNullOrEmpty
+        $result.Output | Where-Object { $_ -like '*Loading module*' } | Should -BeNullOrEmpty
+        (Get-Content (Get-CommandLogs $repo)[0].FullName)[0] | Should -Be 'Command: git new -Verbose -branchName feature/a'
+    }
+
+    It 'writes no git calls to the console without -Verbose' {
+        $result = Invoke-GitAlias $repo new feature/a
+
+        $result.Output | Where-Object { $_ -like '*--- git *' } | Should -BeNullOrEmpty
+    }
+
     It 'writes the log to the main repository from a worktree' {
         (Invoke-GitAlias $repo new feature/a).ExitCode | Should -Be 0
         $worktree = Join-Path $repo.Root 'worktree'

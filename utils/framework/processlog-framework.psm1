@@ -2,6 +2,7 @@ Import-Module -Scope Local "$PSScriptRoot/../core/ConvertTo-RedactedText.psm1"
 
 $processLogs = New-Object -TypeName 'System.Collections.ArrayList'
 $commandLogPath = $null
+$verboseOutput = $false
 
 function Write-ProcessLogs {
     [OutputType([string])]
@@ -82,7 +83,14 @@ function Invoke-ProcessLogs {
         }
         $entryLines = Format-ProcessLogEntry $next
         Write-CommandLog $entryLines
+        if ($script:verboseOutput) {
+            Write-Verbose (ConvertTo-RedactedText ($entryLines -join "`n")) -Verbose
+        }
     }
+}
+
+function Set-ProcessLogVerbose([bool] $enabled) {
+    $script:verboseOutput = $enabled
 }
 
 function Format-ProcessLogEntry([hashtable] $entry) {
@@ -145,6 +153,7 @@ function Stop-CommandLog([switch] $failed, [System.Management.Automation.ErrorRe
         }
     }
     $script:commandLogPath = $null
+    $script:verboseOutput = $false
 }
 
 function Get-IsQuiet {
@@ -169,4 +178,4 @@ function Show-ProcessLogs {
 }
 
 Export-ModuleMember -Function Clear-ProcessLogs, Get-ProcessLogs, Invoke-ProcessLogs `
-    , Set-CommandLogPath, Get-CommandLogPath, New-CommandLogFile, Write-CommandLog, Stop-CommandLog
+    , Set-CommandLogPath, Get-CommandLogPath, New-CommandLogFile, Write-CommandLog, Stop-CommandLog, Set-ProcessLogVerbose

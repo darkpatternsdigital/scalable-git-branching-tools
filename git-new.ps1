@@ -16,6 +16,7 @@
 .PARAMETER dryRun
     If specified, only test merging, do not push the updates.
 #>
+[CmdletBinding()]
 Param(
     [Parameter(Mandatory)][String] $branchName,
     [Parameter()][Alias('m')][Alias('message')][ValidateLength(1,25)][String] $comment,
@@ -23,6 +24,9 @@ Param(
     [switch][Alias('c')][Alias('fromCurrent')] $fromCurrentBranch,
     [switch] $dryRun
 )
+
+# -Verbose is read from $PSBoundParameters by Start-CommandLog; this keeps PowerShell's own module loading messages off the console.
+$VerbosePreference = 'SilentlyContinue'
 
 Import-Module -Scope Local "$PSScriptRoot/utils/input.psm1"
 Import-Module -Scope Local "$PSScriptRoot/utils/scripting.psm1"
